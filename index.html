@@ -169,7 +169,8 @@ body::before{content:'';position:fixed;inset:0;background:var(--scanline);pointe
       <div class="hud-bar"><div class="hud-fill rad-fill" id="radBar" style="width:0%"></div></div>
       <div class="hud-val" id="radVal">0/100</div>
     </div>
-    <button class="top-btn" onclick="saveGame()">💾 Сохр.</button>
+    <button class="top-btn" onclick="saveGameLocal()">💾 Локально</button>
+    <button class="top-btn" onclick="openAuthModal()">👤 Аккаунт</button>
   </div>
 </div>
  
@@ -999,27 +1000,258 @@ function startGame(){
 }
  
 // ════════════ SAVE / LOAD ════════════
-function saveGame(){
-  try{localStorage.setItem('fallout_pust_save',JSON.stringify({state}));log('💾 Прогресс сохранён.','system');}
-  catch(e){log('❌ Ошибка сохранения.','warn');}
-}
-function autosave(){try{localStorage.setItem('fallout_pust_save',JSON.stringify({state}));}catch(e){}}
-function loadGame(){
-  try{
-    const raw=localStorage.getItem('fallout_pust_save');
-    if(raw){
-      const data=JSON.parse(raw);
-      state={...freshState(),...data.state};
-      if(!state.map||!state.map.length)state.map=generateMap();
-      state.currentTile=state.currentTile||'дорога';
-      state.currentScene=state.currentScene||'wasteland_road';
-      renderScene(state.currentScene);
-      log('📂 Сохранение загружено. Продолжаем.','system');
-      updateHUD();renderInventory();renderEquip();
-      return true;
+const API_URL = 'api.php';
+let currentPlayerId = null;
+let currentUsername = null;
+
+// Проверка сохранённой сессии
+function checkSession() {
+    const session = localStorage.getItem('fallout_session');
+    if (session) {
+        const data = JSON.parse(session);
+        currentPlayerId = data.player_id;
+        currentUsername = data.username;
     }
-  }catch(e){}
-  return false;
+}
+
+// Локальное сохранение (как раньше)
+function saveGameLocal() {
+    try {
+        localStorage.setItem('fallout_pust_save', JSON.stringify({state}));
+        log('💾 Прогресс сохранён локально.', 'system');
+    } catch(e) {
+        log('❌ Ошибка сохранения.', 'warn');
+    }
+}
+
+// Сохранение на сервер
+function saveGameServer() {
+    if (!currentPlayerId) {
+        log('⚠ Сначала войдите в аккаунт!', 'warn');
+        openAuthModal();
+        return;
+    }
+    
+    fetch(API_URL + '?action=save', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({player_id: currentPlayerId, state: state})
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            log('💾 Игра сохранена на сервере!', 'done');
+        } else {
+            log('❌ Ошибка сохранения: ' + (data.error || 'Неизвестная'), 'warn');
+        }
+    })
+    .catch(e => log('❌ Ошибка сети: ' + e.message, 'warn'));
+}
+
+// Объединённая функция сохранения
+function saveGame() {
+    saveGameLocal();
+    saveGameServer();
+}
+
+// Авто-сохранение (только локально для производительности)
+function autosave() {
+    try {
+        localStorage.setItem('fallout_pust_save', JSON.stringify({state}));
+    } catch(e) {}
+}
+
+// Загрузка с сервера
+function loadGameServer() {
+    if (!currentPlayerId) return Promise.resolve(false);
+    
+    return fetch(API_URL + '?action=load', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({player_id: currentPlayerId})
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success && data.state) {
+            state = {...freshState(), ...data.state};
+            if (!state.map || !state.map.length) state.map = generateMap();
+            state.currentTile = state.currentTile || 'дорога';
+            state.currentScene = state.currentScene || 'wasteland_road';
+            renderScene(state.currentScene);
+            log('📂 Сохранение загружено с сервера.', 'system');
+            updateHUD();
+            renderInventory();
+            renderEquip();
+            return true;
+        }
+        return false;
+    })
+    .catch(e => {
+        console.error('Load error:', e);
+        return false;
+    });
+}
+
+function loadGame() {
+    // Сначала пробуем загрузить с сервера если авторизованы
+    if (currentPlayerId) {
+        return loadGameServer();
+    }
+    // Иначе локально
+    try {
+        const raw = localStorage.getItem('fallout_pust_save');
+        if (raw) {
+            const data = JSON.parse(raw);
+            state = {...freshState(), ...data.state};
+            if (!state.map || !state.map.length) state.map = generateMap();
+            state.currentTile = state.currentTile || 'дорога';
+            state.currentScene = state.currentScene || 'wasteland_road';
+            renderScene(state.currentScene);
+            log('📂 Сохранение загружено. Продолжаем.', 'system');
+            updateHUD();
+            renderInventory();
+            renderEquip();
+            return true;
+        }
+    } catch(e) {}
+    return false;
+}
+
+// ════════════ AUTH MODAL ════════════
+function openAuthModal() {
+    let modal = document.getElementById('authModal');
+    if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'authModal';
+        modal.innerHTML = `
+            <div style="position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:700;display:flex;align-items:center;justify-content:center;padding:20px" onclick="if(event.target===this)closeAuthModal()">
+                <div style="background:rgba(10,20,10,.95);border:1px solid var(--border);border-radius:12px;padding:24px;max-width:360px;width:100%">
+                    <h3 style="font-family:var(--font-head);color:var(--accent2);margin-bottom:16px;text-align:center">☢ ДОСТУП К ТЕРМИНАЛУ</h3>
+                    <div id="authForm">
+                        <input type="text" id="authUsername" placeholder="Логин" style="width:100%;padding:10px;margin-bottom:10px;border-radius:6px;border:1px solid #2a4a2a;background:rgba(0,10,0,.7);color:var(--text);font-family:var(--font-mono)">
+                        <input type="password" id="authPassword" placeholder="Пароль" style="width:100%;padding:10px;margin-bottom:16px;border-radius:6px;border:1px solid #2a4a2a;background:rgba(0,10,0,.7);color:var(--text);font-family:var(--font-mono)">
+                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+                            <button onclick="doLogin()" class="ab p" style="padding:10px">Вход</button>
+                            <button onclick="doRegister()" class="ab w" style="padding:10px">Регистрация</button>
+                        </div>
+                    </div>
+                    <div id="authStatus" style="margin-top:12px;font-size:11px;text-align:center;color:#444"></div>
+                    <div id="userInfo" style="display:none;text-align:center">
+                        <p style="color:var(--accent2);margin-bottom:12px">Вы вошли как: <strong id="userNameDisplay"></strong></p>
+                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+                            <button onclick="saveGameServer()" class="ab p" style="padding:10px">💾 Сохранить</button>
+                            <button onclick="logout()" class="ab d" style="padding:10px">Выход</button>
+                        </div>
+                    </div>
+                    <button onclick="closeAuthModal()" style="margin-top:16px;width:100%;padding:8px;border-radius:6px;border:1px solid #2a4a2a;background:transparent;color:#444;cursor:pointer;font-family:var(--font-mono)">Закрыть</button>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(modal);
+    }
+    modal.style.display = 'block';
+    updateAuthUI();
+}
+
+function closeAuthModal() {
+    const modal = document.getElementById('authModal');
+    if (modal) modal.style.display = 'none';
+}
+
+function updateAuthUI() {
+    const form = document.getElementById('authForm');
+    const userInfo = document.getElementById('userInfo');
+    const status = document.getElementById('authStatus');
+    
+    if (currentPlayerId) {
+        form.style.display = 'none';
+        userInfo.style.display = 'block';
+        document.getElementById('userNameDisplay').textContent = currentUsername;
+        status.textContent = '';
+    } else {
+        form.style.display = 'block';
+        userInfo.style.display = 'none';
+    }
+}
+
+function showAuthStatus(msg, isError = false) {
+    const status = document.getElementById('authStatus');
+    status.textContent = msg;
+    status.style.color = isError ? 'var(--danger)' : 'var(--accent2)';
+}
+
+function doRegister() {
+    const username = document.getElementById('authUsername').value.trim();
+    const password = document.getElementById('authPassword').value;
+    
+    if (!username || !password) {
+        showAuthStatus('Введите логин и пароль', true);
+        return;
+    }
+    
+    fetch(API_URL + '?action=register', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({username, password})
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            currentPlayerId = data.player_id;
+            currentUsername = data.username;
+            localStorage.setItem('fallout_session', JSON.stringify({player_id: currentPlayerId, username: currentUsername}));
+            showAuthStatus('Регистрация успешна!');
+            updateAuthUI();
+            log('👤 Аккаунт создан: ' + username, 'system');
+        } else {
+            showAuthStatus(data.error || 'Ошибка регистрации', true);
+        }
+    })
+    .catch(e => showAuthStatus('Ошибка сети: ' + e.message, true));
+}
+
+function doLogin() {
+    const username = document.getElementById('authUsername').value.trim();
+    const password = document.getElementById('authPassword').value;
+    
+    if (!username || !password) {
+        showAuthStatus('Введите логин и пароль', true);
+        return;
+    }
+    
+    fetch(API_URL + '?action=login', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({username, password})
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            currentPlayerId = data.player_id;
+            currentUsername = data.username;
+            localStorage.setItem('fallout_session', JSON.stringify({player_id: currentPlayerId, username: currentUsername}));
+            showAuthStatus('Вход выполнен!');
+            updateAuthUI();
+            log('👤 Вход выполнен: ' + username, 'system');
+            // Пробуем загрузить сохранение
+            loadGameServer().then(loaded => {
+                if (loaded) {
+                    log('📂 Сохранение найдено на сервере!', 'done');
+                }
+            });
+        } else {
+            showAuthStatus(data.error || 'Неверный логин или пароль', true);
+        }
+    })
+    .catch(e => showAuthStatus('Ошибка сети: ' + e.message, true));
+}
+
+function logout() {
+    currentPlayerId = null;
+    currentUsername = null;
+    localStorage.removeItem('fallout_session');
+    updateAuthUI();
+    log('👤 Выход из аккаунта выполнен.', 'system');
 }
  
 // ════════════ KEYBOARD ════════════
@@ -1038,6 +1270,7 @@ window.addEventListener('keydown',e=>{
  
 // ════════════ INIT ════════════
 window.addEventListener('load',()=>{
+  checkSession(); // Проверяем сессию при загрузке
   state.map=generateMap();
   if(!loadGame())showVaultIntro();
 });
