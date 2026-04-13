@@ -10,61 +10,40 @@ initDatabase();
 
 // Проверка прав администратора
 $userId = $_SESSION['user_id'] ?? null;
-if (!$userId || !isAdmin($userId)) {
-    // Если не админ, пробуем авторизоваться через POST
-    if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['username']) && isset($_POST['password'])) {
-        $pdo = getDbConnection();
-        $stmt = $pdo->prepare("SELECT id, username, role FROM players WHERE username = ? AND is_active = 1");
-        $stmt->execute([$_POST['username']]);
-        $user = $stmt->fetch();
-        
-        if ($user && $user['role'] === 'admin' && password_verify($_POST['password'], $user['password_hash'] ?? '')) {
-            $_SESSION['user_id'] = $user['id'];
-            $_SESSION['username'] = $user['username'];
-            $userId = $user['id'];
-        } else {
-            die(json_encode(['error' => 'Неверные учётные данные или недостаточно прав']));
-        }
-    } else {
-        // Показываем форму входа
-        ?>
-        <!DOCTYPE html>
-        <html lang="ru">
-        <head>
-            <meta charset="utf-8">
-            <meta name="viewport" content="width=device-width, initial-scale=1">
-            <title>Вход в админ-панель</title>
-            <link rel="stylesheet" href="css/admin.css">
-        </head>
-        <body>
-            <div class="login-container">
-                <div class="login-box">
-                    <span class="login-icon">☢️</span>
-                    <h2>АДМИН-ПАНЕЛЬ<br><small style="font-size:12px;color:var(--text-dim)">FALLOUT: ПУСТОШИ</small></h2>
-                    <form method="POST">
-                        <div class="form-group">
-                            <label>Логин администратора</label>
-                            <input type="text" name="username" placeholder="Введите логин" required>
-                        </div>
-                        <div class="form-group">
-                            <label>Пароль</label>
-                            <input type="password" name="password" placeholder="Введите пароль" required>
-                        </div>
-                        <button type="submit" class="btn btn-primary btn-large">🔐 ВОЙТИ В СИСТЕМУ</button>
-                    </form>
-                    <?php if(isset($_GET['error'])): ?>
-                        <div class="alert alert-error" style="margin-top:20px">❌ <?= htmlspecialchars($_GET['error']) ?></div>
-                    <?php endif; ?>
-                    <div style="margin-top:20px;font-size:11px;color:var(--text-dim)">
-                        <a href="index.php" style="color:var(--text-accent)">← Вернуться к игре</a>
-                    </div>
+
+// Если не авторизован - редирект на страницу входа
+if (!$userId) {
+    header('Location: login.php');
+    exit;
+}
+
+// Проверка прав администратора
+if (!isAdmin($userId)) {
+    ?>
+    <!DOCTYPE html>
+    <html lang="ru">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Доступ запрещён</title>
+        <link rel="stylesheet" href="css/admin.css">
+    </head>
+    <body>
+        <div class="login-container">
+            <div class="login-box">
+                <span class="login-icon">⛔</span>
+                <h2>ДОСТУП ЗАПРЕЩЁН<br><small style="font-size:12px;color:var(--text-dim)">Требуются права администратора</small></h2>
+                <div class="alert alert-error" style="margin-top:20px">❌ У вас недостаточно прав для доступа к админ-панели</div>
+                <div style="margin-top:20px;font-size:11px;color:var(--text-dim)">
+                    <a href="index.php" style="color:var(--text-accent)">← Вернуться к игре</a> | 
+                    <a href="profile.php" style="color:var(--text-accent)">Личный кабинет</a>
                 </div>
             </div>
-        </body>
-        </html>
-        <?php
-        exit;
-    }
+        </div>
+    </body>
+    </html>
+    <?php
+    exit;
 }
 
 $username = $_SESSION['username'] ?? 'Admin';

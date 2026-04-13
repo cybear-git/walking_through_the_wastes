@@ -11,6 +11,12 @@ initDatabase();
 $userId = $_SESSION['user_id'] ?? null;
 $username = $_SESSION['username'] ?? null;
 $isAdmin = $userId && isAdmin($userId);
+
+// Если не авторизован - показываем страницу входа
+if (!$userId) {
+    header('Location: login.php');
+    exit;
+}
 ?>
 <!DOCTYPE html>
 <html lang="ru">
@@ -96,7 +102,8 @@ $isAdmin = $userId && isAdmin($userId);
         <a href="admin.php" class="top-btn">⚙ Админка</a>
       <?php endif; ?>
       <button class="top-btn" onclick="saveGameServer()">💾 Сохранить</button>
-      <button class="top-btn" onclick="logout()">🚪 Выход</button>
+      <a href="profile.php" class="top-btn">👤 Кабинет</a>
+      <a href="logout.php" class="top-btn">🚪 Выход</a>
     <?php else: ?>
       <button class="top-btn" onclick="saveGameLocal()">💾 Локально</button>
       <button class="top-btn" onclick="openAuthModal()">👤 Войти</button>
@@ -208,8 +215,112 @@ const CONFIG = {
   isAdmin: <?= json_encode($isAdmin) ?>
 };
 
+// ════════════ ИГРОВЫЕ КОНСТАНТЫ ════════════
+// Данные синхронизированы с game.php
+const WEAPONS = {
+  'fists':     {id:'fists',    name:'Кулаки',            dmgDice:4, dmgMod:0, critChance:5.0, critMult:1.5, minStr:0, rangeType:'melee', val:0,   desc:'1d4',    type:'weapon', weight:0},
+  'tire_iron': {id:'tire_iron',name:'Монтировка',        dmgDice:6, dmgMod:1, critChance:5.0, critMult:1.5, minStr:3, rangeType:'melee', val:10,  desc:'1d6+1',  type:'weapon', weight:2.5},
+  'knife':     {id:'knife',    name:'Боевой нож',         dmgDice:4, dmgMod:3, critChance:10.0, critMult:1.8, minStr:1, rangeType:'melee', val:25,  desc:'1d4+3',  type:'weapon', weight:0.5},
+  'pipe_gun':  {id:'pipe_gun', name:'Труба-пистолет',    dmgDice:6, dmgMod:2, critChance:5.0, critMult:1.5, minStr:2, rangeType:'short', val:30,  desc:'1d6+2',  type:'weapon', weight:3.0},
+  'bb_gun':    {id:'bb_gun',   name:'Пистолет BB',       dmgDice:6, dmgMod:1, critChance:5.0, critMult:1.5, minStr:1, rangeType:'short', val:20,  desc:'1d6+1',  type:'weapon', weight:2.0},
+  'mm10':      {id:'mm10',     name:'10мм Пистолет',     dmgDice:8, dmgMod:2, critChance:7.0, critMult:1.6, minStr:2, rangeType:'short', val:60,  desc:'1d8+2',  type:'weapon', weight:2.5},
+  'laser':     {id:'laser',    name:'Лазерный пистолет', dmgDice:8, dmgMod:3, critChance:10.0, critMult:2.0, minStr:3, rangeType:'short', val:90,  desc:'1d8+3',  type:'weapon', weight:3.5},
+  'shotgun':   {id:'shotgun',  name:'Дробовик',          dmgDice:10,dmgMod:3, critChance:5.0, critMult:1.8, minStr:4, rangeType:'short', val:100, desc:'1d10+3', type:'weapon', weight:4.5},
+  'hunting':   {id:'hunting',  name:'Охотничья винтовка',dmgDice:12,dmgMod:2, critChance:15.0, critMult:2.0, minStr:3, rangeType:'long', val:120, desc:'1d12+2', type:'weapon', weight:5.0},
+  'plasma':    {id:'plasma',   name:'Плазменный пистолет',dmgDice:10,dmgMod:4, critChance:12.0, critMult:2.2, minStr:4, rangeType:'medium', val:150, desc:'1d10+4', type:'weapon', weight:3.0},
+  'minigun':   {id:'minigun',  name:'Миниган',           dmgDice:6, dmgMod:6, critChance:3.0, critMult:1.5, minStr:8, rangeType:'medium', val:200, desc:'1d6+6×3',type:'weapon', weight:12.0}
+};
+
+const ARMORS = {
+  'vault':     {id:'vault',    name:'Комбинезон Убежища', def:2, radDef:1, minStr:0, slotType:'body', val:60,  type:'armor', weight:3.0},
+  'raider':    {id:'raider',   name:'Рейдерские лохмотья',def:1, radDef:0, minStr:0, slotType:'body', val:20,  type:'armor', weight:2.0},
+  'road':      {id:'road',     name:'Дорожный жакет',     def:2, radDef:0, minStr:0, slotType:'body', val:40,  type:'armor', weight:2.5},
+  'leather':   {id:'leather',  name:'Кожаный жилет',      def:3, radDef:0, minStr:1, slotType:'body', val:55,  type:'armor', weight:3.0},
+  'mercenary': {id:'mercenary',name:'Броня наёмника',     def:3, radDef:1, minStr:2, slotType:'body', val:80,  type:'armor', weight:4.0},
+  'combat':    {id:'combat',   name:'Боевая броня',       def:5, radDef:1, minStr:5, slotType:'body', val:120, type:'armor', weight:6.0},
+  'metal':     {id:'metal',    name:'Металлическая броня',def:4, radDef:0, minStr:4, slotType:'body', val:95,  type:'armor', weight:7.0},
+  'hazmat':    {id:'hazmat',   name:'Хазмат-костюм',      def:2, radDef:6, minStr:2, slotType:'body', val:150, type:'armor', weight:5.0},
+  'tshirt':    {id:'tshirt',   name:'Майка в клеточку',   def:0, radDef:0, minStr:0, slotType:'body', val:2,   type:'armor', weight:0.5},
+  'pa_frame':  {id:'pa_frame', name:'Силовая броня (рама)',def:8, radDef:3, minStr:7, slotType:'body', val:400, type:'armor', weight:15.0}
+};
+
+const CONSUMABLES = {
+  'stimpak':  {id:'stimpak',  name:'Стимпак',      heal:30, radHeal:0,  addictionChance:0.0, effectDuration:0, specialEffect:null, boost:null, val:40, type:'consumable', weight:0.3},
+  'radaway':  {id:'radaway',  name:'РадАвей',      heal:0,  radHeal:40, addictionChance:0.0, effectDuration:0, specialEffect:null, boost:null, val:50, type:'consumable', weight:0.3},
+  'nuka':     {id:'nuka',     name:'Нюка-Кола',    heal:10, radHeal:0,  addictionChance:0.0, effectDuration:0, specialEffect:null, boost:null, val:15, type:'consumable', weight:0.5, leavesCap:true},
+  'nuka_qt':  {id:'nuka_qt',  name:'Нюка-Квантум', heal:25, radHeal:10, addictionChance:0.0, effectDuration:0, specialEffect:null, boost:null, val:80, type:'consumable', weight:0.5, leavesCap:true, rare:true},
+  'mentats':  {id:'mentats',  name:'Ментаты',      heal:0,  radHeal:0,  addictionChance:5.0, effectDuration:5, specialEffect:'intelligence_boost', boost:'per', val:20, type:'consumable', weight:0.1},
+  'buffout':  {id:'buffout',  name:'Баффаут',      heal:20, radHeal:0,  addictionChance:10.0, effectDuration:3, specialEffect:'strength_boost', boost:'str', val:35, type:'consumable', weight:0.2}
+};
+
+const ENEMIES = [
+  {type:'Крот-крыса',      hp:12, armor:0, dmg:3,  xp:5,  icon:'🐀', loot:['nuka','knife','stimpak']},
+  {type:'Дикий гуль',      hp:20, armor:0, dmg:6,  xp:8,  icon:'🧟', loot:['radaway','road','stimpak']},
+  {type:'Рейдер',          hp:28, armor:1, dmg:7,  xp:12, icon:'💀', loot:['pipe_gun','raider','stimpak','mentats']},
+  {type:'Рейдер-снайпер',  hp:20, armor:1, dmg:10, xp:14, icon:'🎯', loot:['hunting','mm10','mentats']},
+  {type:'Радскорпион',     hp:38, armor:2, dmg:9,  xp:16, icon:'🦂', loot:['stimpak','radaway','leather']},
+  {type:'Супермутант',     hp:55, armor:3, dmg:13, xp:28, icon:'👹', loot:['shotgun','combat','buffout']},
+  {type:'Банши',           hp:15, armor:0, dmg:12, xp:18, icon:'👻', loot:['nuka_qt','plasma','mentats']},
+  {type:'Когтемарь',       hp:70, armor:4, dmg:16, xp:40, icon:'🦅', loot:['pa_frame','plasma','stimpak']}
+];
+
+const SCENES = {
+  'vault_exit':      {label:'// ВЫХОД ИЗ УБЕЖИЩА 101', hue:200, style:'vault'},
+  'wasteland_road':  {label:'// ЗАБРОШЕННОЕ ШОССЕ', hue:85, style:'road'},
+  'abandoned_camp':  {label:'// БРОШЕННЫЙ ЛАГЕРЬ', hue:45, style:'camp'},
+  'raider_camp':     {label:'// ЛАГЕРЬ РЕЙДЕРОВ', hue:20, style:'raidcamp'},
+  'city_ruins':      {label:'// РУИНЫ СТАРОГО МИРА', hue:210, style:'ruin'},
+  'radiation_zone':  {label:'// РАДИАЦИОННАЯ ЗОНА', hue:270, style:'rad'},
+  'military_base':   {label:'// ВОЕННЫЙ ОБЪЕКТ', hue:155, style:'base'},
+  'factory_ruins':   {label:'// РАЗРУШЕННЫЙ ЗАВОД', hue:175, style:'factory'},
+  'market_outpost':  {label:'// РЫНОЧНЫЙ ФОРПОСТ', hue:38, style:'market'},
+  'combat_zone':     {label:'// СХВАТКА', hue:10, style:'combat'}
+};
+
 // ════════════ СОСТОЯНИЕ ИГРЫ ════════════
 let gameState = null;
+
+// ════════════ МАППИНГ СЦЕН ════════════
+const TILE_TO_SCENE = {
+  'убежище': 'vault_exit',
+  'дорога': 'wasteland_road',
+  'лагерь': 'abandoned_camp',
+  'руины': 'city_ruins',
+  'радзона': 'radiation_zone',
+  'база': 'military_base',
+  'рынок': 'market_outpost',
+  'завод': 'factory_ruins',
+  'рейдлагерь': 'raider_camp'
+};
+
+// ════════════ ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ ════════════
+function rollDice(count, sides) {
+  let total = 0;
+  for (let i = 0; i < count; i++) {
+    total += Math.floor(Math.random() * sides) + 1;
+  }
+  return total;
+}
+
+function getCurrentWeight() {
+  if (!gameState || !gameState.hero) return 0;
+  let total = 0;
+  const hero = gameState.hero;
+  for (const itemId of hero.inventory) {
+    const item = CONSUMABLES[itemId] || WEAPONS[itemId] || ARMORS[itemId];
+    if (item && item.weight) total += item.weight;
+  }
+  const wpn = WEAPONS[hero.weapon];
+  const arm = ARMORS[hero.armor];
+  if (wpn && wpn.weight) total += wpn.weight;
+  if (arm && arm.weight) total += arm.weight;
+  return total;
+}
+
+function getInventoryLimit() {
+  if (!gameState || !gameState.hero) return 50;
+  return 50 + (gameState.hero.str * 5);
+}
 
 // ════════════ СИСТЕМНЫЕ ФУНКЦИИ ════════════
 function log(msg, type='info') {
@@ -303,6 +414,12 @@ function startGame() {
 function restartGame() {
   document.getElementById('deathScreen').classList.remove('show');
   document.getElementById('charCreation').style.display = 'flex';
+  resetGameState();
+  initSpecialStats();
+  document.getElementById('vaultIntro').style.display = 'none';
+}
+
+function resetGameState() {
   gameState = {
     hero: {
       hp: 100, maxHp: 100, rad: 0, xp: 0, level: 1,
@@ -322,8 +439,6 @@ function restartGame() {
     logs: [],
     alive: true
   };
-  initSpecialStats();
-  document.getElementById('vaultIntro').style.display = 'none';
 }
 
 function showCharCreation() {
@@ -527,8 +642,11 @@ function startCombatForTile(tile) {
 
 function drawScene() {
   const canvas = document.getElementById('sceneCanvas');
+  if(!canvas) return;
+  
   const ctx = canvas.getContext('2d');
-  const scene = SCENES[gameState.currentScene];
+  const scene = gameState && SCENES[gameState.currentScene];
+  if(!scene) return;
   
   // Фон
   const hue = scene?.hue || 100;
@@ -1147,13 +1265,11 @@ async function submitAuth() {
   }
 }
 
-function logout() {
-  saveGameLocal();
-  location.reload();
-}
-
 // ════════════ ИНИЦИАЛИЗАЦИЯ ════════════
 window.onload = function() {
+  // Инициализация начального состояния игры
+  resetGameState();
+  
   showVaultIntro();
   
   // Автозагрузка если есть пользователь
@@ -1163,6 +1279,8 @@ window.onload = function() {
   
   // Клавиатура
   document.addEventListener('keydown', e => {
+    if(!gameState || !gameState.alive) return;
+    
     if(gameState.inCombat) {
       if(e.key.toLowerCase()==='f') doAttack();
       if(e.key.toLowerCase()==='r') doFlee();
