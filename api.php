@@ -105,7 +105,7 @@ function loginUser($pdo, $input) {
         return json_encode(['error' => 'Логин и пароль обязательны']);
     }
     
-    $stmt = $pdo->prepare("SELECT id, username, password_hash FROM players WHERE username = ?");
+    $stmt = $pdo->prepare("SELECT id, username, password_hash, role FROM players WHERE username = ? AND is_active = 1");
     $stmt->execute([$username]);
     $user = $stmt->fetch();
     
@@ -116,7 +116,8 @@ function loginUser($pdo, $input) {
     return json_encode([
         'success' => true,
         'player_id' => $user['id'],
-        'username' => $user['username']
+        'username' => $user['username'],
+        'is_admin' => $user['role'] === 'admin'
     ]);
 }
 
@@ -136,11 +137,11 @@ function saveGame($pdo, $input) {
     $stmt->execute([$playerId]);
     $existing = $stmt->fetch();
     
-    $heroData = json_encode($state['hero'] ?? []);
-    $enemyData = $state['currentEnemy'] ? json_encode($state['currentEnemy']) : null;
-    $mapData = json_encode($state['map'] ?? []);
-    $inventoryData = json_encode($state['hero']['inventory'] ?? []);
-    $logsData = json_encode($state['logs'] ?? []);
+    $heroData = json_encode($state['hero'] ?? [], JSON_UNESCAPED_UNICODE);
+    $enemyData = $state['currentEnemy'] ? json_encode($state['currentEnemy'], JSON_UNESCAPED_UNICODE) : null;
+    $mapData = json_encode($state['map'] ?? [], JSON_UNESCAPED_UNICODE);
+    $inventoryData = json_encode($state['hero']['inventory'] ?? [], JSON_UNESCAPED_UNICODE);
+    $logsData = json_encode(array_slice($state['logs'] ?? [], -50), JSON_UNESCAPED_UNICODE); // Последние 50 логов
     
     if ($existing) {
         // Обновление существующего сохранения
@@ -289,26 +290,8 @@ function getStats($pdo, $input) {
         return json_encode(['error' => 'Статистика не найдена']);
     }
     
-    // Получение количества смертей из обновлений статистики
-    $stmt = $pdo->prepare("
-        SELECT 
-            gs.total_deaths,
-            gs.total_ticks,
-            gs.max_level,
-            gs.total_xp,
-            gs.games_played,
-            gs.last_death_reason,
-            COUNT(gs2.id) as death_count
-        FROM game_stats gs
-        LEFT JOIN game_saves gs2 ON gs.player_id = gs2.player_id AND gs2.is_alive = 0
-        WHERE gs.player_id = ?
-        GROUP BY gs.id
-    ");
-    $stmt->execute([$playerId]);
-    $fullStats = $stmt->fetch();
-    
     return json_encode([
         'success' => true,
-        'stats' => $fullStats ?: $stats
+        'stats' => $stats
     ]);
 }
