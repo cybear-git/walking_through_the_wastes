@@ -1,7 +1,7 @@
 <?php
 /**
  * Админ-панель для управления игрой Fallout: Пустоши
- * Управление контентом и настройками игры
+ * Полный CRUD для управления контентом и настройками игры
  */
 
 session_start();
@@ -32,28 +32,33 @@ if (!$userId || !isAdmin($userId)) {
         <html lang="ru">
         <head>
             <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
             <title>Вход в админ-панель</title>
-            <style>
-                body{background:#080c09;color:#c8e6c9;font-family:monospace;display:flex;align-items:center;justify-content:center;height:100vh;margin:0}
-                .box{background:rgba(15,22,16,0.95);border:1px solid rgba(80,200,100,0.3);padding:30px;border-radius:12px;width:350px}
-                h2{color:#76ff03;text-align:center;margin-bottom:20px}
-                input{width:100%;padding:10px;margin:8px 0;border:1px solid #1a3a1a;border-radius:6px;background:rgba(0,10,0,0.5);color:#c8e6c9;font-family:monospace;box-sizing:border-box}
-                button{width:100%;padding:12px;margin-top:10px;border:1px solid #2a4a2a;border-radius:8px;background:rgba(76,175,80,0.2);color:#76ff03;font-family:monospace;cursor:pointer}
-                button:hover{background:rgba(76,175,80,0.3)}
-                .error{color:#ff5252;text-align:center;margin-top:10px}
-            </style>
+            <link rel="stylesheet" href="css/admin.css">
         </head>
         <body>
-            <div class="box">
-                <h2>⚙ АДМИН-ПАНЕЛЬ</h2>
-                <form method="POST">
-                    <input type="text" name="username" placeholder="Логин администратора" required>
-                    <input type="password" name="password" placeholder="Пароль" required>
-                    <button type="submit">ВОЙТИ</button>
-                </form>
-                <?php if(isset($_GET['error'])): ?>
-                    <div class="error"><?= htmlspecialchars($_GET['error']) ?></div>
-                <?php endif; ?>
+            <div class="login-container">
+                <div class="login-box">
+                    <span class="login-icon">☢️</span>
+                    <h2>АДМИН-ПАНЕЛЬ<br><small style="font-size:12px;color:var(--text-dim)">FALLOUT: ПУСТОШИ</small></h2>
+                    <form method="POST">
+                        <div class="form-group">
+                            <label>Логин администратора</label>
+                            <input type="text" name="username" placeholder="Введите логин" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Пароль</label>
+                            <input type="password" name="password" placeholder="Введите пароль" required>
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-large">🔐 ВОЙТИ В СИСТЕМУ</button>
+                    </form>
+                    <?php if(isset($_GET['error'])): ?>
+                        <div class="alert alert-error" style="margin-top:20px">❌ <?= htmlspecialchars($_GET['error']) ?></div>
+                    <?php endif; ?>
+                    <div style="margin-top:20px;font-size:11px;color:var(--text-dim)">
+                        <a href="index.php" style="color:var(--text-accent)">← Вернуться к игре</a>
+                    </div>
+                </div>
             </div>
         </body>
         </html>
@@ -179,6 +184,181 @@ if (isset($_GET['ajax'])) {
             echo json_encode(['success' => true, 'data' => $stmt->fetchAll()]);
             break;
             
+        // CRUD для оружия
+        case 'add_weapon':
+            $stmt = $pdo->prepare("
+                INSERT INTO items_weapons (item_key, name, dmg_dice, dmg_mod, crit_chance, crit_mult, weight, value, icon, description, min_str, range_type)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ");
+            $stmt->execute([
+                $_POST['item_key'], $_POST['name'], $_POST['dmg_dice'], $_POST['dmg_mod'],
+                $_POST['crit_chance'], $_POST['crit_mult'], $_POST['weight'], $_POST['value'],
+                $_POST['icon'], $_POST['description'], $_POST['min_str'], $_POST['range_type']
+            ]);
+            logAdminAction($userId, 'ADD_WEAPON', 'items_weapons', $pdo->lastInsertId(), null, $_POST);
+            echo json_encode(['success' => true]);
+            break;
+            
+        case 'update_weapon':
+            $stmt = $pdo->prepare("
+                UPDATE items_weapons SET name=?, dmg_dice=?, dmg_mod=?, crit_chance=?, crit_mult=?, 
+                weight=?, value=?, icon=?, description=?, min_str=?, range_type=? WHERE item_key=?
+            ");
+            $stmt->execute([
+                $_POST['name'], $_POST['dmg_dice'], $_POST['dmg_mod'], $_POST['crit_chance'],
+                $_POST['crit_mult'], $_POST['weight'], $_POST['value'], $_POST['icon'],
+                $_POST['description'], $_POST['min_str'], $_POST['range_type'], $_POST['item_key']
+            ]);
+            logAdminAction($userId, 'UPDATE_WEAPON', 'items_weapons', $_POST['item_key'], null, $_POST);
+            echo json_encode(['success' => true]);
+            break;
+            
+        case 'delete_weapon':
+            $key = $_POST['item_key'] ?? '';
+            if ($key) {
+                $stmt = $pdo->prepare("DELETE FROM items_weapons WHERE item_key = ?");
+                $stmt->execute([$key]);
+                logAdminAction($userId, 'DELETE_WEAPON', 'items_weapons', $key, ['key'=>$key], null);
+                echo json_encode(['success' => true]);
+            }
+            break;
+            
+        // CRUD для брони
+        case 'add_armor':
+            $stmt = $pdo->prepare("
+                INSERT INTO items_armors (item_key, name, defense, rad_resistance, weight, value, icon, description, slot_type, min_str)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ");
+            $stmt->execute([
+                $_POST['item_key'], $_POST['name'], $_POST['defense'], $_POST['rad_resistance'],
+                $_POST['weight'], $_POST['value'], $_POST['icon'], $_POST['description'],
+                $_POST['slot_type'], $_POST['min_str']
+            ]);
+            logAdminAction($userId, 'ADD_ARMOR', 'items_armors', $pdo->lastInsertId(), null, $_POST);
+            echo json_encode(['success' => true]);
+            break;
+            
+        case 'update_armor':
+            $stmt = $pdo->prepare("
+                UPDATE items_armors SET name=?, defense=?, rad_resistance=?, weight=?, value=?, 
+                icon=?, description=?, slot_type=?, min_str=? WHERE item_key=?
+            ");
+            $stmt->execute([
+                $_POST['name'], $_POST['defense'], $_POST['rad_resistance'], $_POST['weight'],
+                $_POST['value'], $_POST['icon'], $_POST['description'], $_POST['slot_type'],
+                $_POST['min_str'], $_POST['item_key']
+            ]);
+            logAdminAction($userId, 'UPDATE_ARMOR', 'items_armors', $_POST['item_key'], null, $_POST);
+            echo json_encode(['success' => true]);
+            break;
+            
+        case 'delete_armor':
+            $key = $_POST['item_key'] ?? '';
+            if ($key) {
+                $stmt = $pdo->prepare("DELETE FROM items_armors WHERE item_key = ?");
+                $stmt->execute([$key]);
+                logAdminAction($userId, 'DELETE_ARMOR', 'items_armors', $key, ['key'=>$key], null);
+                echo json_encode(['success' => true]);
+            }
+            break;
+            
+        // CRUD для расходников
+        case 'add_consumable':
+            $stmt = $pdo->prepare("
+                INSERT INTO items_consumables (item_key, name, heal_amount, rad_heal, addiction_chance, weight, value, icon, description, effect_duration, special_effect)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ");
+            $stmt->execute([
+                $_POST['item_key'], $_POST['name'], $_POST['heal_amount'], $_POST['rad_heal'],
+                $_POST['addiction_chance'], $_POST['weight'], $_POST['value'], $_POST['icon'],
+                $_POST['description'], $_POST['effect_duration'], $_POST['special_effect']
+            ]);
+            logAdminAction($userId, 'ADD_CONSUMABLE', 'items_consumables', $pdo->lastInsertId(), null, $_POST);
+            echo json_encode(['success' => true]);
+            break;
+            
+        case 'update_consumable':
+            $stmt = $pdo->prepare("
+                UPDATE items_consumables SET name=?, heal_amount=?, rad_heal=?, addiction_chance=?, 
+                weight=?, value=?, icon=?, description=?, effect_duration=?, special_effect=? WHERE item_key=?
+            ");
+            $stmt->execute([
+                $_POST['name'], $_POST['heal_amount'], $_POST['rad_heal'], $_POST['addiction_chance'],
+                $_POST['weight'], $_POST['value'], $_POST['icon'], $_POST['description'],
+                $_POST['effect_duration'], $_POST['special_effect'], $_POST['item_key']
+            ]);
+            logAdminAction($userId, 'UPDATE_CONSUMABLE', 'items_consumables', $_POST['item_key'], null, $_POST);
+            echo json_encode(['success' => true]);
+            break;
+            
+        case 'delete_consumable':
+            $key = $_POST['item_key'] ?? '';
+            if ($key) {
+                $stmt = $pdo->prepare("DELETE FROM items_consumables WHERE item_key = ?");
+                $stmt->execute([$key]);
+                logAdminAction($userId, 'DELETE_CONSUMABLE', 'items_consumables', $key, ['key'=>$key], null);
+                echo json_encode(['success' => true]);
+            }
+            break;
+            
+        // CRUD для локаций
+        case 'get_locations':
+            $stmt = $pdo->query("SELECT * FROM game_scenes ORDER BY label");
+            echo json_encode(['success' => true, 'data' => $stmt->fetchAll()]);
+            break;
+            
+        case 'add_location':
+            $stmt = $pdo->prepare("
+                INSERT INTO game_scenes (scene_key, label, prompt, hue, style_name, danger_level, radiation_level, encounter_chance, loot_chance)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ");
+            $stmt->execute([
+                $_POST['scene_key'], $_POST['label'], $_POST['prompt'], $_POST['hue'],
+                $_POST['style_name'], $_POST['danger_level'], $_POST['radiation_level'],
+                $_POST['encounter_chance'], $_POST['loot_chance']
+            ]);
+            logAdminAction($userId, 'ADD_LOCATION', 'game_scenes', $pdo->lastInsertId(), null, $_POST);
+            echo json_encode(['success' => true]);
+            break;
+            
+        case 'update_location':
+            $stmt = $pdo->prepare("
+                UPDATE game_scenes SET label=?, prompt=?, hue=?, style_name=?, danger_level=?, 
+                radiation_level=?, encounter_chance=?, loot_chance=? WHERE scene_key=?
+            ");
+            $stmt->execute([
+                $_POST['label'], $_POST['prompt'], $_POST['hue'], $_POST['style_name'],
+                $_POST['danger_level'], $_POST['radiation_level'], $_POST['encounter_chance'],
+                $_POST['loot_chance'], $_POST['scene_key']
+            ]);
+            logAdminAction($userId, 'UPDATE_LOCATION', 'game_scenes', $_POST['scene_key'], null, $_POST);
+            echo json_encode(['success' => true]);
+            break;
+            
+        case 'delete_location':
+            $key = $_POST['scene_key'] ?? '';
+            if ($key) {
+                $stmt = $pdo->prepare("DELETE FROM game_scenes WHERE scene_key = ?");
+                $stmt->execute([$key]);
+                logAdminAction($userId, 'DELETE_LOCATION', 'game_scenes', $key, ['key'=>$key], null);
+                echo json_encode(['success' => true]);
+            }
+            break;
+            
+        // Статистика для дашборда
+        case 'get_dashboard_stats':
+            $stats = [];
+            $stats['players'] = $pdo->query("SELECT COUNT(*) FROM players")->fetchColumn();
+            $stats['monsters'] = $pdo->query("SELECT COUNT(*) FROM game_monsters WHERE is_active=1")->fetchColumn();
+            $stats['weapons'] = $pdo->query("SELECT COUNT(*) FROM items_weapons")->fetchColumn();
+            $stats['armors'] = $pdo->query("SELECT COUNT(*) FROM items_armors")->fetchColumn();
+            $stats['consumables'] = $pdo->query("SELECT COUNT(*) FROM items_consumables")->fetchColumn();
+            $stats['locations'] = $pdo->query("SELECT COUNT(*) FROM game_scenes")->fetchColumn();
+            $stats['phrases'] = $pdo->query("SELECT COUNT(*) FROM game_phrases")->fetchColumn();
+            $stats['settings'] = $pdo->query("SELECT COUNT(*) FROM game_settings")->fetchColumn();
+            echo json_encode(['success' => true, 'data' => $stats]);
+            break;
+            
         default:
             echo json_encode(['error' => 'Неизвестный запрос']);
     }
@@ -191,42 +371,7 @@ if (isset($_GET['ajax'])) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Админ-панель - Fallout: Пустоши</title>
-<style>
-:root{--bg:#080c09;--panel:rgba(15,22,16,0.95);--border:rgba(80,200,100,0.2);--text:#c8e6c9;--accent:#4caf50;--accent2:#76ff03;--danger:#ff5252;--warn:#ffd740}
-*{box-sizing:border-box;margin:0;padding:0}
-body{background:var(--bg);color:var(--text);font-family:'Share Tech Mono',monospace;min-height:100vh}
-header{background:rgba(4,10,5,.97);border-bottom:1px solid var(--border);padding:15px 20px;display:flex;justify-content:space-between;align-items:center}
-header h1{font-size:18px;color:var(--accent2);letter-spacing:2px}
-.user-info{display:flex;gap:15px;align-items:center}
-.user-info span{color:var(--accent)}
-.logout-btn{padding:8px 16px;border:1px solid var(--danger);background:transparent;color:var(--danger);border-radius:6px;cursor:pointer}
-.container{max-width:1400px;margin:0 auto;padding:20px}
-.tabs{display:flex;gap:5px;margin-bottom:20px;border-bottom:1px solid var(--border);padding-bottom:10px}
-.tab{padding:10px 20px;border:none;background:rgba(0,20,0,.5);color:var(--text);border-radius:6px;cursor:pointer;font-family:inherit}
-.tab.active{background:rgba(76,175,80,.2);color:var(--accent2);border:1px solid var(--accent)}
-.panel{display:none;background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:20px}
-.panel.active{display:block}
-h2{color:var(--accent2);margin-bottom:15px;font-size:16px;letter-spacing:1px}
-.data-table{width:100%;border-collapse:collapse;margin-top:15px}
-.data-table th,.data-table td{padding:10px;text-align:left;border-bottom:1px solid rgba(80,200,100,0.1);font-size:12px}
-.data-table th{color:var(--accent2);text-transform:uppercase;font-size:10px;letter-spacing:1px}
-.data-table tr:hover{background:rgba(76,175,80,0.05)}
-.form-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:15px;margin-bottom:15px}
-.form-group label{display:block;font-size:10px;color:#4a6a4a;text-transform:uppercase;margin-bottom:5px}
-.form-group input,.form-group select,.form-group textarea{width:100%;padding:10px;border:1px solid #1a3a1a;border-radius:6px;background:rgba(0,10,0,.5);color:var(--text);font-family:inherit;font-size:12px}
-.btn{padding:10px 20px;border:none;border-radius:6px;cursor:pointer;font-family:inherit;font-size:11px}
-.btn-primary{background:rgba(76,175,80,.2);color:var(--accent2);border:1px solid var(--accent)}
-.btn-danger{background:rgba(255,80,80,.15);color:var(--danger);border:1px solid var(--danger)}
-.btn-small{padding:5px 10px;font-size:10px}
-.stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:15px}
-.stat-card{background:rgba(0,20,0,.5);border:1px solid var(--border);border-radius:8px;padding:15px;text-align:center}
-.stat-card .val{font-size:24px;color:var(--accent2);font-weight:bold}
-.stat-card .lbl{font-size:10px;color:#4a6a4a;text-transform:uppercase;margin-top:5px}
-.log-entry{padding:8px;border-bottom:1px solid rgba(80,200,100,0.1);font-size:11px}
-.log-entry .time{color:#4a6a4a}
-.log-entry .action{color:var(--accent2)}
-.badge{padding:2px 6px;border-radius:3px;font-size:9px;background:rgba(76,175,80,.2);color:var(--accent)}
-</style>
+<link rel="stylesheet" href="css/admin.css">
 </head>
 <body>
 
@@ -239,16 +384,27 @@ h2{color:var(--accent2);margin-bottom:15px;font-size:16px;letter-spacing:1px}
 </header>
 
 <div class="container">
+    <!-- ДАШБОРД СО СТАТИСТИКОЙ -->
+    <div class="stat-grid" id="dashboardStats" style="margin-bottom:20px"></div>
+    
     <div class="tabs">
-        <button class="tab active" onclick="showPanel('settings')">⚙ Настройки</button>
+        <button class="tab active" onclick="showPanel('dashboard')">📊 Дашборд</button>
+        <button class="tab" onclick="showPanel('settings')">⚙ Настройки</button>
         <button class="tab" onclick="showPanel('monsters')">👹 Монстры</button>
         <button class="tab" onclick="showPanel('phrases')">💬 Фразы</button>
         <button class="tab" onclick="showPanel('items')">📦 Предметы</button>
+        <button class="tab" onclick="showPanel('locations')">🗺 Локации</button>
         <button class="tab" onclick="showPanel('logs')">📋 Логи</button>
     </div>
 
+    <!-- ДАШБОРД -->
+    <div class="panel active" id="panel-dashboard">
+        <h2>📊 СТАТИСТИКА ИГРЫ</h2>
+        <div class="stat-grid" id="statsGrid"></div>
+    </div>
+
     <!-- НАСТРОЙКИ -->
-    <div class="panel active" id="panel-settings">
+    <div class="panel" id="panel-settings">
         <h2>⚙ ПАРАМЕТРЫ ИГРЫ</h2>
         <div id="settingsList"></div>
     </div>
@@ -316,6 +472,27 @@ h2{color:var(--accent2);margin-bottom:15px;font-size:16px;letter-spacing:1px}
         </table>
     </div>
 
+    <!-- ЛОКАЦИИ -->
+    <div class="panel" id="panel-locations">
+        <h2>🗺 ЛОКАЦИИ И СЦЕНЫ</h2>
+        <div class="form-row">
+            <div class="form-group"><label>Ключ</label><input type="text" id="lKey" placeholder="wasteland_road"></div>
+            <div class="form-group"><label>Название</label><input type="text" id="lLabel" placeholder="ЗАБРОШЕННОЕ ШОССЕ"></div>
+            <div class="form-group"><label>Hue</label><input type="number" id="lHue" value="85"></div>
+            <div class="form-group"><label>Стиль</label><input type="text" id="lStyle" value="road"></div>
+            <div class="form-group"><label>Опасность</label><input type="number" id="lDanger" value="2"></div>
+            <div class="form-group"><label>Радиация</label><input type="number" id="lRad" value="5"></div>
+            <div class="form-group"><label>Шанс встречи %</label><input type="number" id="lEncounter" value="20"></div>
+            <div class="form-group"><label>Шанс лута %</label><input type="number" id="lLoot" value="30"></div>
+            <div class="form-group" style="grid-column:span 2"><label>Prompt для AI</label><input type="text" id="lPrompt" placeholder="Fallout art: desolate highway..."></div>
+        </div>
+        <button class="btn btn-primary" onclick="saveLocation()">💾 Сохранить</button>
+        <table class="data-table">
+            <thead><tr><th>Ключ</th><th>Название</th><th>Опасность</th><th>Рад</th><th>Встречи</th><th>Лут</th><th>Действия</th></tr></thead>
+            <tbody id="locationsTable"></tbody>
+        </table>
+    </div>
+
     <!-- ЛОГИ -->
     <div class="panel" id="panel-logs">
         <h2>📋 ЖУРНАЛ ДЕЙСТВИЙ</h2>
@@ -330,10 +507,12 @@ function showPanel(name) {
     document.getElementById('panel-'+name).classList.add('active');
     event.target.classList.add('active');
     
+    if(name==='dashboard') loadDashboard();
     if(name==='settings') loadSettings();
     if(name==='monsters') loadMonsters();
     if(name==='phrases') loadPhrases();
     if(name==='items') loadItems('all');
+    if(name==='locations') loadLocations();
     if(name==='logs') loadLogs();
 }
 
@@ -480,7 +659,75 @@ async function loadLogs() {
 }
 
 // Автозагрузка при старте
-loadSettings();
+loadDashboard();
+
+async function loadDashboard() {
+    const res = await fetch('?ajax=get_dashboard_stats');
+    const data = await res.json();
+    if(data.success) {
+        const stats = data.data;
+        document.getElementById('statsGrid').innerHTML = `
+            <div class="stat-card"><div class="val">${stats.players}</div><div class="lbl">👥 Игроков</div></div>
+            <div class="stat-card"><div class="val">${stats.monsters}</div><div class="lbl">👹 Монстров</div></div>
+            <div class="stat-card"><div class="val">${stats.weapons}</div><div class="lbl">⚔️ Оружия</div></div>
+            <div class="stat-card"><div class="val">${stats.armors}</div><div class="lbl">🛡 Брони</div></div>
+            <div class="stat-card"><div class="val">${stats.consumables}</div><div class="lbl">💊 Расходников</div></div>
+            <div class="stat-card"><div class="val">${stats.locations}</div><div class="lbl">🗺 Локаций</div></div>
+            <div class="stat-card"><div class="val">${stats.phrases}</div><div class="lbl">💬 Фраз</div></div>
+            <div class="stat-card"><div class="val">${stats.settings}</div><div class="lbl">⚙ Настроек</div></div>
+        `;
+    }
+}
+
+async function loadLocations() {
+    const res = await fetch('?ajax=get_locations');
+    const data = await res.json();
+    document.getElementById('locationsTable').innerHTML = data.data.map(l => `
+        <tr>
+            <td>${l.scene_key}</td>
+            <td>${l.label}</td>
+            <td><span class="badge ${l.danger_level > 5 ? 'badge-danger' : l.danger_level > 3 ? 'badge-warning' : ''}">${l.danger_level}</span></td>
+            <td>${l.radiation_level}</td>
+            <td>${l.encounter_chance}%</td>
+            <td>${l.loot_chance}%</td>
+            <td class="actions">
+                <button class="btn btn-small btn-danger" onclick="deleteLocation('${l.scene_key}')">🗑</button>
+            </td>
+        </tr>
+    `).join('');
+}
+
+async function saveLocation() {
+    const data = {
+        scene_key: document.getElementById('lKey').value,
+        label: document.getElementById('lLabel').value,
+        hue: document.getElementById('lHue').value,
+        style_name: document.getElementById('lStyle').value,
+        danger_level: document.getElementById('lDanger').value,
+        radiation_level: document.getElementById('lRad').value,
+        encounter_chance: document.getElementById('lEncounter').value,
+        loot_chance: document.getElementById('lLoot').value,
+        prompt: document.getElementById('lPrompt').value
+    };
+
+    await fetch('?ajax=add_location', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+        body: new URLSearchParams(data)
+    });
+    loadLocations();
+    alert('Локация сохранена!');
+}
+
+async function deleteLocation(key) {
+    if(!confirm('Удалить локацию?')) return;
+    await fetch('?ajax=delete_location', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+        body: `scene_key=${key}`
+    });
+    loadLocations();
+}
 </script>
 </body>
 </html>
