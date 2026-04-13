@@ -101,39 +101,39 @@ try {
 
 // ════════════ КОНСТАНТЫ ИГРЫ ════════════
 const WEAPONS = [
-    'fists'     => ['id'=>'fists',    'name'=>'Кулаки',            'dmgDice'=>4, 'dmgMod'=>0, 'val'=>0,   'desc'=>'1d4',    'type'=>'weapon', 'weight'=>0],
-    'tire_iron' => ['id'=>'tire_iron','name'=>'Монтировка',        'dmgDice'=>6, 'dmgMod'=>1, 'val'=>10,  'desc'=>'1d6+1',  'type'=>'weapon', 'weight'=>2.5],
-    'knife'     => ['id'=>'knife',    'name'=>'Боевой нож',         'dmgDice'=>4, 'dmgMod'=>3, 'val'=>25,  'desc'=>'1d4+3',  'type'=>'weapon', 'weight'=>0.5],
-    'pipe_gun'  => ['id'=>'pipe_gun', 'name'=>'Труба-пистолет',    'dmgDice'=>6, 'dmgMod'=>2, 'val'=>30,  'desc'=>'1d6+2',  'type'=>'weapon', 'weight'=>3.0],
-    'bb_gun'    => ['id'=>'bb_gun',   'name'=>'Пистолет BB',       'dmgDice'=>6, 'dmgMod'=>1, 'val'=>20,  'desc'=>'1d6+1',  'type'=>'weapon', 'weight'=>2.0],
-    'mm10'      => ['id'=>'mm10',     'name'=>'10мм Пистолет',     'dmgDice'=>8, 'dmgMod'=>2, 'val'=>60,  'desc'=>'1d8+2',  'type'=>'weapon', 'weight'=>2.5],
-    'laser'     => ['id'=>'laser',    'name'=>'Лазерный пистолет', 'dmgDice'=>8, 'dmgMod'=>3, 'val'=>90,  'desc'=>'1d8+3',  'type'=>'weapon', 'weight'=>3.5],
-    'shotgun'   => ['id'=>'shotgun',  'name'=>'Дробовик',          'dmgDice'=>10,'dmgMod'=>3, 'val'=>100, 'desc'=>'1d10+3', 'type'=>'weapon', 'weight'=>4.5],
-    'hunting'   => ['id'=>'hunting',  'name'=>'Охотничья винтовка','dmgDice'=>12,'dmgMod'=>2, 'val'=>120, 'desc'=>'1d12+2', 'type'=>'weapon', 'weight'=>5.0],
-    'plasma'    => ['id'=>'plasma',   'name'=>'Плазменный пистолет','dmgDice'=>10,'dmgMod'=>4, 'val'=>150, 'desc'=>'1d10+4', 'type'=>'weapon', 'weight'=>3.0],
-    'minigun'   => ['id'=>'minigun',  'name'=>'Миниган',           'dmgDice'=>6, 'dmgMod'=>6, 'val'=>200, 'desc'=>'1d6+6×3','type'=>'weapon', 'weight'=>12.0],
+    'fists'     => ['id'=>'fists',    'name'=>'Кулаки',            'dmgDice'=>4, 'dmgMod'=>0, 'critChance'=>5.0, 'critMult'=>1.5, 'minStr'=>0, 'rangeType'=>'melee', 'val'=>0,   'desc'=>'1d4',    'type'=>'weapon', 'weight'=>0],
+    'tire_iron' => ['id'=>'tire_iron','name'=>'Монтировка',        'dmgDice'=>6, 'dmgMod'=>1, 'critChance'=>5.0, 'critMult'=>1.5, 'minStr'=>3, 'rangeType'=>'melee', 'val'=>10,  'desc'=>'1d6+1',  'type'=>'weapon', 'weight'=>2.5],
+    'knife'     => ['id'=>'knife',    'name'=>'Боевой нож',         'dmgDice'=>4, 'dmgMod'=>3, 'critChance'=>10.0, 'critMult'=>1.8, 'minStr'=>1, 'rangeType'=>'melee', 'val'=>25,  'desc'=>'1d4+3',  'type'=>'weapon', 'weight'=>0.5],
+    'pipe_gun'  => ['id'=>'pipe_gun', 'name'=>'Труба-пистолет',    'dmgDice'=>6, 'dmgMod'=>2, 'critChance'=>5.0, 'critMult'=>1.5, 'minStr'=>2, 'rangeType'=>'short', 'val'=>30,  'desc'=>'1d6+2',  'type'=>'weapon', 'weight'=>3.0],
+    'bb_gun'    => ['id'=>'bb_gun',   'name'=>'Пистолет BB',       'dmgDice'=>6, 'dmgMod'=>1, 'critChance'=>5.0, 'critMult'=>1.5, 'minStr'=>1, 'rangeType'=>'short', 'val'=>20,  'desc'=>'1d6+1',  'type'=>'weapon', 'weight'=>2.0],
+    'mm10'      => ['id'=>'mm10',     'name'=>'10мм Пистолет',     'dmgDice'=>8, 'dmgMod'=>2, 'critChance'=>7.0, 'critMult'=>1.6, 'minStr'=>2, 'rangeType'=>'short', 'val'=>60,  'desc'=>'1d8+2',  'type'=>'weapon', 'weight'=>2.5],
+    'laser'     => ['id'=>'laser',    'name'=>'Лазерный пистолет', 'dmgDice'=>8, 'dmgMod'=>3, 'critChance'=>10.0, 'critMult'=>2.0, 'minStr'=>3, 'rangeType'=>'short', 'val'=>90,  'desc'=>'1d8+3',  'type'=>'weapon', 'weight'=>3.5],
+    'shotgun'   => ['id'=>'shotgun',  'name'=>'Дробовик',          'dmgDice'=>10,'dmgMod'=>3, 'critChance'=>5.0, 'critMult'=>1.8, 'minStr'=>4, 'rangeType'=>'short', 'val'=>100, 'desc'=>'1d10+3', 'type'=>'weapon', 'weight'=>4.5],
+    'hunting'   => ['id'=>'hunting',  'name'=>'Охотничья винтовка','dmgDice'=>12,'dmgMod'=>2, 'critChance'=>15.0, 'critMult'=>2.0, 'minStr'=>3, 'rangeType'=>'long', 'val'=>120, 'desc'=>'1d12+2', 'type'=>'weapon', 'weight'=>5.0],
+    'plasma'    => ['id'=>'plasma',   'name'=>'Плазменный пистолет','dmgDice'=>10,'dmgMod'=>4, 'critChance'=>12.0, 'critMult'=>2.2, 'minStr'=>4, 'rangeType'=>'medium', 'val'=>150, 'desc'=>'1d10+4', 'type'=>'weapon', 'weight'=>3.0],
+    'minigun'   => ['id'=>'minigun',  'name'=>'Миниган',           'dmgDice'=>6, 'dmgMod'=>6, 'critChance'=>3.0, 'critMult'=>1.5, 'minStr'=>8, 'rangeType'=>'medium', 'val'=>200, 'desc'=>'1d6+6×3','type'=>'weapon', 'weight'=>12.0],
 ];
 
 const ARMORS = [
-    'vault'     => ['id'=>'vault',    'name'=>'Комбинезон Убежища', 'def'=>2, 'radDef'=>1, 'val'=>60,  'type'=>'armor', 'weight'=>3.0],
-    'raider'    => ['id'=>'raider',   'name'=>'Рейдерские лохмотья','def'=>1, 'radDef'=>0, 'val'=>20,  'type'=>'armor', 'weight'=>2.0],
-    'road'      => ['id'=>'road',     'name'=>'Дорожный жакет',     'def'=>2, 'radDef'=>0, 'val'=>40,  'type'=>'armor', 'weight'=>2.5],
-    'leather'   => ['id'=>'leather',  'name'=>'Кожаный жилет',      'def'=>3, 'radDef'=>0, 'val'=>55,  'type'=>'armor', 'weight'=>3.0],
-    'mercenary' => ['id'=>'mercenary','name'=>'Броня наёмника',     'def'=>3, 'radDef'=>1, 'val'=>80,  'type'=>'armor', 'weight'=>4.0],
-    'combat'    => ['id'=>'combat',   'name'=>'Боевая броня',       'def'=>5, 'radDef'=>1, 'val'=>120, 'type'=>'armor', 'weight'=>6.0],
-    'metal'     => ['id'=>'metal',    'name'=>'Металлическая броня','def'=>4, 'radDef'=>0, 'val'=>95,  'type'=>'armor', 'weight'=>7.0],
-    'hazmat'    => ['id'=>'hazmat',   'name'=>'Хазмат-костюм',      'def'=>2, 'radDef'=>6, 'val'=>150, 'type'=>'armor', 'weight'=>5.0],
-    'tshirt'    => ['id'=>'tshirt',   'name'=>'Майка в клеточку',   'def'=>0, 'radDef'=>0, 'val'=>2,   'type'=>'armor', 'weight'=>0.5],
-    'pa_frame'  => ['id'=>'pa_frame', 'name'=>'Силовая броня (рама)','def'=>8, 'radDef'=>3, 'val'=>400, 'type'=>'armor', 'weight'=>15.0],
+    'vault'     => ['id'=>'vault',    'name'=>'Комбинезон Убежища', 'def'=>2, 'radDef'=>1, 'minStr'=>0, 'slotType'=>'body', 'val'=>60,  'type'=>'armor', 'weight'=>3.0],
+    'raider'    => ['id'=>'raider',   'name'=>'Рейдерские лохмотья','def'=>1, 'radDef'=>0, 'minStr'=>0, 'slotType'=>'body', 'val'=>20,  'type'=>'armor', 'weight'=>2.0],
+    'road'      => ['id'=>'road',     'name'=>'Дорожный жакет',     'def'=>2, 'radDef'=>0, 'minStr'=>0, 'slotType'=>'body', 'val'=>40,  'type'=>'armor', 'weight'=>2.5],
+    'leather'   => ['id'=>'leather',  'name'=>'Кожаный жилет',      'def'=>3, 'radDef'=>0, 'minStr'=>1, 'slotType'=>'body', 'val'=>55,  'type'=>'armor', 'weight'=>3.0],
+    'mercenary' => ['id'=>'mercenary','name'=>'Броня наёмника',     'def'=>3, 'radDef'=>1, 'minStr'=>2, 'slotType'=>'body', 'val'=>80,  'type'=>'armor', 'weight'=>4.0],
+    'combat'    => ['id'=>'combat',   'name'=>'Боевая броня',       'def'=>5, 'radDef'=>1, 'minStr'=>5, 'slotType'=>'body', 'val'=>120, 'type'=>'armor', 'weight'=>6.0],
+    'metal'     => ['id'=>'metal',    'name'=>'Металлическая броня','def'=>4, 'radDef'=>0, 'minStr'=>4, 'slotType'=>'body', 'val'=>95,  'type'=>'armor', 'weight'=>7.0],
+    'hazmat'    => ['id'=>'hazmat',   'name'=>'Хазмат-костюм',      'def'=>2, 'radDef'=>6, 'minStr'=>2, 'slotType'=>'body', 'val'=>150, 'type'=>'armor', 'weight'=>5.0],
+    'tshirt'    => ['id'=>'tshirt',   'name'=>'Майка в клеточку',   'def'=>0, 'radDef'=>0, 'minStr'=>0, 'slotType'=>'body', 'val'=>2,   'type'=>'armor', 'weight'=>0.5],
+    'pa_frame'  => ['id'=>'pa_frame', 'name'=>'Силовая броня (рама)','def'=>8, 'radDef'=>3, 'minStr'=>7, 'slotType'=>'body', 'val'=>400, 'type'=>'armor', 'weight'=>15.0],
 ];
 
 const CONSUMABLES = [
-    'stimpak'  => ['id'=>'stimpak',  'name'=>'Стимпак',      'heal'=>30, 'radHeal'=>0,  'boost'=>null, 'val'=>40, 'type'=>'consumable', 'weight'=>0.3],
-    'radaway'  => ['id'=>'radaway',  'name'=>'РадАвей',      'heal'=>0,  'radHeal'=>40, 'boost'=>null, 'val'=>50, 'type'=>'consumable', 'weight'=>0.3],
-    'nuka'     => ['id'=>'nuka',     'name'=>'Нюка-Кола',    'heal'=>10, 'radHeal'=>0,  'boost'=>null, 'val'=>15, 'type'=>'consumable', 'weight'=>0.5, 'leavesCap'=>true],
-    'nuka_qt'  => ['id'=>'nuka_qt',  'name'=>'Нюка-Квантум', 'heal'=>25, 'radHeal'=>10, 'boost'=>null, 'val'=>80, 'type'=>'consumable', 'weight'=>0.5, 'leavesCap'=>true, 'rare'=>true],
-    'mentats'  => ['id'=>'mentats',  'name'=>'Ментаты',      'heal'=>0,  'radHeal'=>0,  'boost'=>'per', 'val'=>20, 'type'=>'consumable', 'weight'=>0.1],
-    'buffout'  => ['id'=>'buffout',  'name'=>'Баффаут',      'heal'=>20, 'radHeal'=>0,  'boost'=>'str', 'val'=>35, 'type'=>'consumable', 'weight'=>0.2],
+    'stimpak'  => ['id'=>'stimpak',  'name'=>'Стимпак',      'heal'=>30, 'radHeal'=>0,  'addictionChance'=>0.0, 'effectDuration'=>0, 'specialEffect'=>null, 'boost'=>null, 'val'=>40, 'type'=>'consumable', 'weight'=>0.3],
+    'radaway'  => ['id'=>'radaway',  'name'=>'РадАвей',      'heal'=>0,  'radHeal'=>40, 'addictionChance'=>0.0, 'effectDuration'=>0, 'specialEffect'=>null, 'boost'=>null, 'val'=>50, 'type'=>'consumable', 'weight'=>0.3],
+    'nuka'     => ['id'=>'nuka',     'name'=>'Нюка-Кола',    'heal'=>10, 'radHeal'=>0,  'addictionChance'=>0.0, 'effectDuration'=>0, 'specialEffect'=>null, 'boost'=>null, 'val'=>15, 'type'=>'consumable', 'weight'=>0.5, 'leavesCap'=>true],
+    'nuka_qt'  => ['id'=>'nuka_qt',  'name'=>'Нюка-Квантум', 'heal'=>25, 'radHeal'=>10, 'addictionChance'=>0.0, 'effectDuration'=>0, 'specialEffect'=>null, 'boost'=>null, 'val'=>80, 'type'=>'consumable', 'weight'=>0.5, 'leavesCap'=>true, 'rare'=>true],
+    'mentats'  => ['id'=>'mentats',  'name'=>'Ментаты',      'heal'=>0,  'radHeal'=>0,  'addictionChance'=>5.0, 'effectDuration'=>5, 'specialEffect'=>'intelligence_boost', 'boost'=>'per', 'val'=>20, 'type'=>'consumable', 'weight'=>0.1],
+    'buffout'  => ['id'=>'buffout',  'name'=>'Баффаут',      'heal'=>20, 'radHeal'=>0,  'addictionChance'=>10.0, 'effectDuration'=>3, 'specialEffect'=>'strength_boost', 'boost'=>'str', 'val'=>35, 'type'=>'consumable', 'weight'=>0.2],
 ];
 
 const ENEMIES = [

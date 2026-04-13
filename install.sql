@@ -85,12 +85,16 @@ CREATE TABLE IF NOT EXISTS items_weapons (
     name VARCHAR(100) NOT NULL,
     dmg_dice INT DEFAULT 4 COMMENT 'Кость урона (dX)',
     dmg_mod INT DEFAULT 0 COMMENT 'Модификатор урона',
+    crit_chance DECIMAL(5,2) DEFAULT 5.0 COMMENT 'Шанс критического удара (%)',
+    crit_mult DECIMAL(3,2) DEFAULT 1.5 COMMENT 'Множитель критического урона',
     min_range INT DEFAULT 1,
     max_range INT DEFAULT 1,
     weight DECIMAL(5,2) DEFAULT 1.0,
     value INT DEFAULT 0,
     description TEXT,
     icon VARCHAR(10) DEFAULT '🔫',
+    min_str INT DEFAULT 0 COMMENT 'Минимальная сила для использования',
+    range_type ENUM('melee', 'short', 'medium', 'long') DEFAULT 'melee' COMMENT 'Тип дальности',
     is_active TINYINT(1) DEFAULT 1,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -109,7 +113,8 @@ CREATE TABLE IF NOT EXISTS items_armors (
     value INT DEFAULT 0,
     description TEXT,
     icon VARCHAR(10) DEFAULT '🛡️',
-    slot ENUM('body', 'head', 'arms', 'legs') DEFAULT 'body',
+    slot_type ENUM('body', 'head', 'arms', 'legs') DEFAULT 'body' COMMENT 'Тип слота экипировки',
+    min_str INT DEFAULT 0 COMMENT 'Минимальная сила для использования',
     is_active TINYINT(1) DEFAULT 1,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -124,6 +129,7 @@ CREATE TABLE IF NOT EXISTS items_consumables (
     name VARCHAR(100) NOT NULL,
     heal_amount INT DEFAULT 0,
     rad_heal INT DEFAULT 0,
+    addiction_chance DECIMAL(5,2) DEFAULT 0.0 COMMENT 'Шанс развития зависимости (%)',
     boost_type VARCHAR(50) DEFAULT NULL,
     boost_value INT DEFAULT 0,
     boost_duration INT DEFAULT 0 COMMENT 'В ходов',
@@ -131,6 +137,8 @@ CREATE TABLE IF NOT EXISTS items_consumables (
     value INT DEFAULT 0,
     description TEXT,
     icon VARCHAR(10) DEFAULT '💊',
+    effect_duration INT DEFAULT 0 COMMENT 'Длительность эффекта в ходах',
+    special_effect VARCHAR(100) DEFAULT NULL COMMENT 'Специальный эффект',
     is_active TINYINT(1) DEFAULT 1,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -232,40 +240,40 @@ CREATE TABLE IF NOT EXISTS admin_logs (
 -- =====================================================
 
 -- Оружие
-INSERT INTO items_weapons (item_key, name, dmg_dice, dmg_mod, weight, value, description, icon) VALUES
-('fists', 'Кулаки', 4, 0, 0, 0, 'Ваши верные кулаки всегда с вами', '👊'),
-('tire_iron', 'Монтировка', 6, 1, 2.5, 10, 'Классика пустоши', '🔧'),
-('knife', 'Боевой нож', 4, 3, 0.5, 25, 'Тихий и смертоносный', '🔪'),
-('pipe_gun', 'Труба-пистолет', 6, 2, 1.5, 30, 'Сделано из труб и надежды', '🔫'),
-('bb_gun', 'Пистолет BB', 6, 1, 1.0, 20, 'Для начинающих сталкеров', '🎯'),
-('mm10', '10мм Пистолет', 8, 2, 1.2, 60, 'Надёжное оружие', '🔫'),
-('laser', 'Лазерный пистолет', 8, 3, 2.0, 90, 'Технологии старого мира', '⚡'),
-('shotgun', 'Дробовик', 10, 3, 3.5, 100, 'Ближний бой — его стихия', '💥'),
-('hunting', 'Охотничья винтовка', 12, 2, 4.0, 120, 'Точность на расстоянии', '🎯'),
-('plasma', 'Плазменный пистолет', 10, 4, 2.5, 150, 'Расплавит что угодно', '☢️'),
-('minigun', 'Миниган', 6, 6, 15.0, 200, 'Когда нужно много пуль', '🔥');
+INSERT INTO items_weapons (item_key, name, dmg_dice, dmg_mod, crit_chance, crit_mult, weight, value, description, icon, min_str, range_type) VALUES
+('fists', 'Кулаки', 4, 0, 5.0, 1.5, 0, 0, 'Ваши верные кулаки всегда с вами', '👊', 0, 'melee'),
+('tire_iron', 'Монтировка', 6, 1, 5.0, 1.5, 2.5, 10, 'Классика пустоши', '🔧', 3, 'melee'),
+('knife', 'Боевой нож', 4, 3, 10.0, 1.8, 0.5, 25, 'Тихий и смертоносный', '🔪', 1, 'melee'),
+('pipe_gun', 'Труба-пистолет', 6, 2, 5.0, 1.5, 1.5, 30, 'Сделано из труб и надежды', '🔫', 2, 'short'),
+('bb_gun', 'Пистолет BB', 6, 1, 5.0, 1.5, 1.0, 20, 'Для начинающих сталкеров', '🎯', 1, 'short'),
+('mm10', '10мм Пистолет', 8, 2, 7.0, 1.6, 1.2, 60, 'Надёжное оружие', '🔫', 2, 'short'),
+('laser', 'Лазерный пистолет', 8, 3, 10.0, 2.0, 2.0, 90, 'Технологии старого мира', '⚡', 3, 'short'),
+('shotgun', 'Дробовик', 10, 3, 5.0, 1.8, 3.5, 100, 'Ближний бой — его стихия', '💥', 4, 'short'),
+('hunting', 'Охотничья винтовка', 12, 2, 15.0, 2.0, 4.0, 120, 'Точность на расстоянии', '🎯', 3, 'long'),
+('plasma', 'Плазменный пистолет', 10, 4, 12.0, 2.2, 2.5, 150, 'Расплавит что угодно', '☢️', 4, 'medium'),
+('minigun', 'Миниган', 6, 6, 3.0, 1.5, 15.0, 200, 'Когда нужно много пуль', '🔥', 8, 'medium');
 
 -- Броня
-INSERT INTO items_armors (item_key, name, defense, rad_resistance, weight, value, description, icon, slot) VALUES
-('tshirt', 'Майка в клеточку', 0, 0, 0.2, 2, 'Лучше чем ничего', '👕', 'body'),
-('vault', 'Комбинезон Убежища', 2, 1, 1.0, 60, 'Символ убежища', '👔', 'body'),
-('raider', 'Рейдерские лохмотья', 1, 0, 0.8, 20, 'Пахнет опасностью', '🧥', 'body'),
-('road', 'Дорожный жакет', 2, 0, 0.7, 40, 'Практично для путешествий', '🧥', 'body'),
-('leather', 'Кожаный жилет', 3, 0, 1.2, 55, 'Натуральная кожа', '🦺', 'body'),
-('mercenary', 'Броня наёмника', 3, 1, 2.0, 80, 'Для профессионалов', '🦺', 'body'),
-('metal', 'Металлическая броня', 4, 0, 5.0, 95, 'Тяжёлая но надёжная', '🛡️', 'body'),
-('combat', 'Боевая броня', 5, 1, 4.5, 120, 'Военное качество', '🛡️', 'body'),
-('hazmat', 'Хазмат-костюм', 2, 6, 3.0, 150, 'Защита от радиации', '👨‍🚒', 'body'),
-('pa_frame', 'Силовая броня (рама)', 8, 3, 25.0, 400, 'Вершина инженерии', '🤖', 'body');
+INSERT INTO items_armors (item_key, name, defense, rad_resistance, weight, value, description, icon, slot_type, min_str) VALUES
+('tshirt', 'Майка в клеточку', 0, 0, 0.2, 2, 'Лучше чем ничего', '👕', 'body', 0),
+('vault', 'Комбинезон Убежища', 2, 1, 1.0, 60, 'Символ убежища', '👔', 'body', 0),
+('raider', 'Рейдерские лохмотья', 1, 0, 0.8, 20, 'Пахнет опасностью', '🧥', 'body', 0),
+('road', 'Дорожный жакет', 2, 0, 0.7, 40, 'Практично для путешествий', '🧥', 'body', 0),
+('leather', 'Кожаный жилет', 3, 0, 1.2, 55, 'Натуральная кожа', '🦺', 'body', 1),
+('mercenary', 'Броня наёмника', 3, 1, 2.0, 80, 'Для профессионалов', '🦺', 'body', 2),
+('metal', 'Металлическая броня', 4, 0, 5.0, 95, 'Тяжёлая но надёжная', '🛡️', 'body', 4),
+('combat', 'Боевая броня', 5, 1, 4.5, 120, 'Военное качество', '🛡️', 'body', 5),
+('hazmat', 'Хазмат-костюм', 2, 6, 3.0, 150, 'Защита от радиации', '👨‍🚒', 'body', 2),
+('pa_frame', 'Силовая броня (рама)', 8, 3, 25.0, 400, 'Вершина инженерии', '🤖', 'body', 7);
 
 -- Расходники
-INSERT INTO items_consumables (item_key, name, heal_amount, rad_heal, boost_type, boost_value, boost_duration, weight, value, description, icon) VALUES
-('stimpak', 'Стимпак', 30, 0, NULL, 0, 0, 0.3, 40, 'Быстрое лечение', '💉'),
-('radaway', 'РадАвей', 0, 40, NULL, 0, 0, 0.3, 50, 'Выводит радиацию', '☢️'),
-('nuka', 'Нюка-Кола', 10, 0, NULL, 0, 0, 0.4, 15, 'Освежает', '🥤'),
-('nuka_qt', 'Нюка-Квантум', 25, 10, NULL, 0, 0, 0.4, 80, 'Ярче, вкуснее, радиоактивнее', '✨'),
-('mentats', 'Ментаты', 0, 0, 'luck', 2, 5, 0.1, 20, 'Повышает удачу', '🧠'),
-('buffout', 'Баффаут', 20, 0, 'hp', 10, 3, 0.2, 35, 'Временное усиление', '💪');
+INSERT INTO items_consumables (item_key, name, heal_amount, rad_heal, addiction_chance, boost_type, boost_value, boost_duration, weight, value, description, icon, effect_duration, special_effect) VALUES
+('stimpak', 'Стимпак', 30, 0, 0.0, NULL, 0, 0, 0.3, 40, 'Быстрое лечение', '💉', 0, NULL),
+('radaway', 'РадАвей', 0, 40, 0.0, NULL, 0, 0, 0.3, 50, 'Выводит радиацию', '☢️', 0, NULL),
+('nuka', 'Нюка-Кола', 10, 0, 0.0, NULL, 0, 0, 0.4, 15, 'Освежает', '🥤', 0, NULL),
+('nuka_qt', 'Нюка-Квантум', 25, 10, 0.0, NULL, 0, 0, 0.4, 80, 'Ярче, вкуснее, радиоактивнее', '✨', 0, NULL),
+('mentats', 'Ментаты', 0, 0, 5.0, 'luck', 2, 5, 0.1, 20, 'Повышает удачу', '🧠', 5, 'intelligence_boost'),
+('buffout', 'Баффаут', 20, 0, 10.0, 'hp', 10, 3, 0.2, 35, 'Временное усиление', '💪', 3, 'strength_boost');
 
 -- Монстры
 INSERT INTO game_monsters (monster_key, name, base_hp, base_armor, base_dmg, xp_reward, icon, loot_table, spawn_weight, habitat, description) VALUES
