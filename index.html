@@ -1,0 +1,1046 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+<title>Fallout: Пустоши</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Russo+One&display=swap');
+:root {
+  --bg:#080c09;--panel:rgba(15,22,16,0.92);--border:rgba(80,200,100,0.18);
+  --text:#c8e6c9;--accent:#4caf50;--accent2:#76ff03;--danger:#ff5252;
+  --warn:#ffd740;--rad:#ce93d8;--log-info:#80cbc4;--log-warn:#ffd740;
+  --log-done:#69f0ae;--log-combat:#ff8a65;--log-rad:#ce93d8;
+  --scanline:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,255,50,.012) 2px,rgba(0,255,50,.012) 4px);
+  --font-mono:'Share Tech Mono',monospace;--font-head:'Russo One',sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--font-mono);overflow:hidden}
+body::before{content:'';position:fixed;inset:0;background:var(--scanline);pointer-events:none;z-index:9998}
+#topbar{position:fixed;top:0;left:0;right:0;height:52px;background:rgba(4,10,5,.97);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 12px;z-index:200;backdrop-filter:blur(12px)}
+#topbar h1{font-family:var(--font-head);font-size:15px;color:var(--accent2);letter-spacing:2px;text-shadow:0 0 14px var(--accent2)}
+.hud{display:flex;gap:10px;align-items:center}
+.hud-stat{display:flex;flex-direction:column;align-items:center;gap:2px}
+.hud-label{font-size:8px;letter-spacing:1px;color:#555;text-transform:uppercase}
+.hud-bar{width:68px;height:8px;background:#111;border-radius:4px;overflow:hidden;border:1px solid #222}
+.hud-fill{height:100%;border-radius:4px;transition:width .3s}
+.hp-fill{background:linear-gradient(90deg,#388e3c,#76ff03)}
+.rad-fill{background:linear-gradient(90deg,#6a1b9a,#ce93d8)}
+.hud-val{font-size:9px;color:#888}
+.top-btn{padding:5px 10px;border-radius:7px;border:1px solid #2a4a2a;background:rgba(0,20,0,.7);color:var(--accent);font-family:var(--font-mono);font-size:10px;cursor:pointer;letter-spacing:.5px}
+.top-btn:active{background:rgba(76,175,80,.2)}
+#app{display:grid;grid-template-columns:1fr 340px;padding-top:52px;height:100vh}
+#leftPanel{display:flex;flex-direction:column;padding:10px;gap:8px;min-height:0;overflow:hidden}
+#sceneBox{background:#000;border:1px solid var(--border);border-radius:12px;overflow:hidden;flex-shrink:0;position:relative}
+#sceneCanvas{width:100%;height:180px;display:block}
+#sceneLabel{position:absolute;bottom:0;left:0;right:0;padding:5px 10px;background:linear-gradient(transparent,rgba(0,0,0,.75));font-size:10px;color:rgba(180,230,180,.7);letter-spacing:1px}
+#scenePrompt{position:absolute;top:6px;right:8px;font-size:8px;color:rgba(80,120,80,.5);max-width:220px;text-align:right;line-height:1.4}
+#statusStrip{display:flex;gap:6px;flex-shrink:0;background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:7px 10px;align-items:center;flex-wrap:wrap}
+.stat-chip{display:flex;align-items:center;gap:4px;font-size:11px;padding:3px 7px;background:rgba(0,0,0,.4);border-radius:6px;border:1px solid #1a2e1a;white-space:nowrap}
+.stat-chip .lbl{color:#444;font-size:9px;text-transform:uppercase}
+.stat-chip .val{color:var(--accent2);font-weight:bold}
+.eq-val{color:var(--warn)!important}
+#logBox{flex:1;min-height:0;background:rgba(0,0,0,.5);border:1px solid var(--border);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+#logHead{padding:6px 12px;border-bottom:1px solid var(--border);font-size:10px;letter-spacing:1px;color:#3a6a3a;text-transform:uppercase;display:flex;justify-content:space-between;align-items:center}
+#log{flex:1;overflow-y:auto;padding:8px;scroll-behavior:smooth}
+#log::-webkit-scrollbar{width:3px}
+#log::-webkit-scrollbar-thumb{background:#1a3a1a;border-radius:2px}
+.ll{padding:4px 6px;margin-bottom:2px;border-radius:5px;font-size:12px;line-height:1.5;border-left:2px solid transparent;animation:fadeIn .2s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateX(-4px)}to{opacity:1;transform:none}}
+.ll.info{color:var(--log-info);border-color:#1a4a4a}
+.ll.warn{color:var(--log-warn);border-color:#4a3a00}
+.ll.done{color:var(--log-done);border-color:#004a20}
+.ll.combat{color:var(--log-combat);border-color:#4a1a00;background:rgba(255,100,0,.04)}
+.ll.rad{color:var(--log-rad);border-color:#3a004a}
+.ll.system{color:#2a4a2a;font-size:10px;border-color:transparent;font-style:italic}
+.ll.vault{color:#90caf9;border-color:#0d2a4a;background:rgba(30,80,180,.05)}
+.lt{font-size:9px;color:#2a4a2a;margin-right:6px}
+#rightPanel{border-left:1px solid var(--border);display:flex;flex-direction:column;background:rgba(4,10,5,.75);overflow:hidden}
+#combatPanel{padding:10px;flex-shrink:0;border-bottom:1px solid var(--border);background:rgba(60,0,0,.18);display:none}
+#combatPanel.active{display:block}
+#combatPanel h3{font-size:10px;letter-spacing:1px;color:var(--danger);text-transform:uppercase;margin-bottom:8px}
+.ebar{margin-bottom:8px}
+.ename{font-size:12px;color:var(--warn);margin-bottom:3px;font-weight:bold}
+.ehpbar{height:8px;background:#1a0000;border-radius:4px;overflow:hidden;border:1px solid #3a0000}
+.ehpfill{height:100%;background:linear-gradient(90deg,#b71c1c,#ff5252);border-radius:4px;transition:width .3s}
+#cbBtns{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.cb{padding:10px;border-radius:10px;border:1px solid #3a1a1a;background:rgba(100,0,0,.2);color:var(--text);font-family:var(--font-mono);font-size:11px;cursor:pointer;transition:all .12s}
+.cb.atk{background:rgba(255,70,70,.15);border-color:#6a1a1a;color:var(--danger)}
+.cb.flee{background:rgba(255,215,64,.1);border-color:#4a4a00;color:var(--warn)}
+.cb:active{transform:scale(.95)}
+#controlsPanel{padding:10px;flex-shrink:0;border-bottom:1px solid var(--border)}
+#controlsPanel h3{font-size:9px;letter-spacing:1.5px;color:#3a5a3a;text-transform:uppercase;margin-bottom:8px}
+#dpad{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;width:118px;margin:0 auto 8px}
+.dp{height:38px;border:1px solid #1a3a1a;background:rgba(0,30,0,.7);color:var(--accent);border-radius:8px;cursor:pointer;font-size:18px;display:flex;align-items:center;justify-content:center;transition:all .1s;user-select:none;-webkit-user-select:none;font-family:var(--font-mono)}
+.dp:active{background:rgba(76,175,80,.25);border-color:var(--accent);transform:scale(.94)}
+.dp.center{background:rgba(0,0,0,.3);color:#2a4a2a;cursor:default;font-size:11px}
+#actBtns{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:8px}
+.ab{padding:9px 5px;border-radius:9px;border:1px solid #1a3a1a;background:rgba(0,20,0,.6);color:var(--text);font-family:var(--font-mono);font-size:11px;cursor:pointer;transition:all .12s;text-align:center}
+.ab:active{transform:scale(.96)}
+.ab.p{background:rgba(76,175,80,.15);border-color:#2a5a2a;color:var(--accent2)}
+.ab.w{background:rgba(255,215,64,.1);border-color:#4a3a00;color:var(--warn)}
+.ab.d{background:rgba(255,80,80,.1);border-color:#5a1a1a;color:var(--danger)}
+#tabs{display:flex;border-bottom:1px solid var(--border);flex-shrink:0}
+.tab{flex:1;padding:8px;font-size:10px;letter-spacing:1px;color:#3a5a3a;text-transform:uppercase;cursor:pointer;text-align:center;border:none;background:transparent;font-family:var(--font-mono);border-bottom:2px solid transparent;transition:all .15s}
+.tab.active{color:var(--accent2);border-bottom-color:var(--accent2);background:rgba(118,255,3,.04)}
+.tab:hover{color:var(--accent)}
+.rpanel{flex:1;overflow:hidden;display:none;flex-direction:column}
+.rpanel.open{display:flex}
+.rscroll{flex:1;overflow-y:auto;padding:8px}
+.rscroll::-webkit-scrollbar{width:3px}
+.rscroll::-webkit-scrollbar-thumb{background:#1a3a1a;border-radius:2px}
+.ii{display:flex;align-items:center;justify-content:space-between;padding:7px 8px;margin-bottom:4px;border-radius:8px;border:1px solid #1a2e1a;background:rgba(0,10,0,.5);font-size:11px;gap:4px}
+.ii.eq{border-color:#2a5a2a;background:rgba(76,175,80,.07)}
+.ii-name{flex:1;color:var(--text);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ii-stat{color:#445544;font-size:10px;white-space:nowrap;flex-shrink:0}
+.ii-btn{font-size:10px;padding:4px 8px;border-radius:6px;border:1px solid #2a4a2a;background:transparent;color:var(--accent);cursor:pointer;font-family:var(--font-mono);flex-shrink:0;white-space:nowrap}
+.ii-btn:active{background:rgba(76,175,80,.2)}
+.ii-badge{font-size:8px;padding:2px 4px;border-radius:3px;background:rgba(76,175,80,.2);color:var(--accent);margin-right:3px;flex-shrink:0}
+.ii-badge.eq-badge{background:rgba(255,215,64,.15);color:var(--warn)}
+.sec-head{font-size:9px;letter-spacing:1px;color:#2a5a2a;text-transform:uppercase;padding:6px 4px 3px;margin-top:4px;border-bottom:1px solid #0d1e0d}
+.eslot{display:flex;align-items:center;gap:8px;padding:8px;margin-bottom:5px;border-radius:9px;border:1px solid #1a3a1a;background:rgba(0,12,0,.6)}
+.eslot-icon{font-size:18px;flex-shrink:0;width:28px;text-align:center}
+.eslot-info{flex:1;min-width:0}
+.eslot-name{font-size:11px;color:var(--warn);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.eslot-stat{font-size:9px;color:#446644}
+.eslot-label{font-size:9px;color:#2a4a2a;text-transform:uppercase;letter-spacing:.5px}
+/* DEATH */
+#deathScreen{position:fixed;inset:0;background:rgba(0,0,0,.94);z-index:500;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;backdrop-filter:blur(10px)}
+#deathScreen.show{display:flex}
+#deathScreen h2{font-family:var(--font-head);font-size:38px;color:var(--danger);letter-spacing:5px;text-shadow:0 0 30px var(--danger),0 0 60px rgba(255,50,50,.3);animation:dpulse 1.8s infinite}
+@keyframes dpulse{0%,100%{opacity:1;text-shadow:0 0 30px var(--danger),0 0 60px rgba(255,50,50,.3)}50%{opacity:.7;text-shadow:0 0 10px var(--danger)}}
+#deathScreen p{color:#777;font-size:12px;text-align:center;max-width:420px;line-height:2;font-family:var(--font-mono)}
+.dstats{display:flex;gap:14px}
+.dstat{background:rgba(255,50,50,.06);border:1px solid #2a0a0a;border-radius:10px;padding:14px 26px;text-align:center}
+.dstat .dsv{font-family:var(--font-head);font-size:24px;color:var(--warn)}
+.dstat .dsl{font-size:9px;color:#444;text-transform:uppercase;letter-spacing:1px;margin-top:2px}
+.restart-btn{padding:14px 44px;border-radius:12px;background:rgba(255,50,50,.12);border:1px solid var(--danger);color:var(--danger);font-family:var(--font-head);font-size:14px;letter-spacing:2px;cursor:pointer;transition:all .2s;margin-top:4px}
+.restart-btn:hover{background:rgba(255,50,50,.28);box-shadow:0 0 24px rgba(255,50,50,.3)}
+.restart-btn:active{transform:scale(.97)}
+/* VAULT INTRO */
+#vaultIntro{position:fixed;inset:0;background:#000;z-index:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px}
+#vaultIntro h2{font-family:var(--font-head);font-size:22px;color:#90caf9;letter-spacing:3px;text-align:center;text-shadow:0 0 20px rgba(144,202,249,.4)}
+.vault-sub{font-size:11px;color:#1a4a6a;letter-spacing:3px;text-transform:uppercase}
+#vaultText{color:#4a7a9a;font-size:13px;text-align:center;max-width:500px;line-height:2.2;min-height:80px;white-space:pre-line;font-family:var(--font-mono)}
+#vaultBtn{padding:13px 38px;border-radius:10px;background:rgba(30,80,180,.2);border:1px solid #1a5a8a;color:#90caf9;font-family:var(--font-mono);font-size:12px;cursor:pointer;letter-spacing:1px;display:none;transition:all .2s}
+#vaultBtn:hover{background:rgba(30,80,180,.4);box-shadow:0 0 20px rgba(30,80,180,.3)}
+@media(max-width:700px){
+  #app{grid-template-columns:1fr;height:auto;overflow-y:auto}
+  body,html{overflow:auto}
+  #rightPanel{border-left:none;border-top:1px solid var(--border)}
+  #sceneCanvas{height:130px}
+}
+</style>
+</head>
+<body>
+ 
+<!-- VAULT INTRO -->
+<div id="vaultIntro">
+  <div class="vault-sub">УБЕЖИЩЕ 101 — ВЫХОД</div>
+  <h2>☢ ДОБРО ПОЖАЛОВАТЬ<br>В ПУСТОШИ</h2>
+  <div id="vaultText"></div>
+  <button id="vaultBtn" onclick="startGame()">[ ВЫЙТИ ИЗ УБЕЖИЩА ]</button>
+</div>
+ 
+<!-- DEATH SCREEN -->
+<div id="deathScreen">
+  <div style="font-size:10px;color:#2a0a0a;letter-spacing:3px;text-transform:uppercase;font-family:var(--font-mono)">Пустошь снова победила</div>
+  <h2>ВЫ ПОГИБЛИ</h2>
+  <div class="dstats">
+    <div class="dstat"><div class="dsv" id="dsTicks">0</div><div class="dsl">Шагов</div></div>
+    <div class="dstat"><div class="dsv" id="dsXP">0</div><div class="dsl">Опыта</div></div>
+    <div class="dstat"><div class="dsv" id="dsLvl">1</div><div class="dsl">Уровень</div></div>
+  </div>
+  <p id="deathMsg"></p>
+  <button class="restart-btn" onclick="restartGame()">☢ НАЧАТЬ ЗАНОВО</button>
+</div>
+ 
+<!-- TOPBAR -->
+<div id="topbar">
+  <h1>☢ FALLOUT: ПУСТОШИ</h1>
+  <div class="hud">
+    <div class="hud-stat">
+      <div class="hud-label">HP</div>
+      <div class="hud-bar"><div class="hud-fill hp-fill" id="hpBar" style="width:100%"></div></div>
+      <div class="hud-val" id="hpVal">100/100</div>
+    </div>
+    <div class="hud-stat">
+      <div class="hud-label">RAD</div>
+      <div class="hud-bar"><div class="hud-fill rad-fill" id="radBar" style="width:0%"></div></div>
+      <div class="hud-val" id="radVal">0/100</div>
+    </div>
+    <button class="top-btn" onclick="saveGame()">💾 Сохр.</button>
+  </div>
+</div>
+ 
+<main id="app">
+  <div id="leftPanel">
+    <div id="sceneBox">
+      <canvas id="sceneCanvas" width="900" height="180"></canvas>
+      <div id="sceneLabel">[ ВХОД В УБЕЖИЩЕ 101 ]</div>
+      <div id="scenePrompt"></div>
+    </div>
+    <div id="statusStrip">
+      <div class="stat-chip"><span class="lbl">Ур.</span><span class="val" id="lvlChip">1</span></div>
+      <div class="stat-chip"><span class="lbl">XP</span><span class="val" id="xpChip">0</span></div>
+      <div class="stat-chip"><span class="lbl">Оружие</span><span class="val eq-val" id="weaponChip">—</span></div>
+      <div class="stat-chip"><span class="lbl">Броня</span><span class="val eq-val" id="armorChip">—</span></div>
+      <div class="stat-chip"><span class="lbl">Урон</span><span class="val" id="dmgChip">1d4</span></div>
+      <div class="stat-chip"><span class="lbl">Защита</span><span class="val" id="defChip">0</span></div>
+      <div class="stat-chip"><span class="lbl">Шаг</span><span class="val" id="tickChip">0</span></div>
+    </div>
+    <div id="logBox">
+      <div id="logHead">
+        <span>// ЖУРНАЛ ВЫЖИВАЛЬЩИКА</span>
+        <span style="color:#1a3a1a;font-size:9px" id="logCount"></span>
+      </div>
+      <div id="log"></div>
+    </div>
+  </div>
+ 
+  <div id="rightPanel">
+    <div id="combatPanel">
+      <h3>⚔ БОЙ — АКТИВЕН</h3>
+      <div class="ebar">
+        <div class="ename" id="enemyName">—</div>
+        <div class="ehpbar"><div class="ehpfill" id="enemyHpBar" style="width:100%"></div></div>
+        <div style="font-size:10px;color:#4a2a2a;margin-top:2px" id="enemyHpVal">—</div>
+      </div>
+      <div id="cbBtns">
+        <button class="cb atk" onclick="doAttack()">⚡ АТАКА [F]</button>
+        <button class="cb flee" onclick="doFlee()">💨 БЕЖАТЬ [R]</button>
+      </div>
+    </div>
+ 
+    <div id="controlsPanel">
+      <h3>// УПРАВЛЕНИЕ [WASD / ↑↓←→]</h3>
+      <div id="dpad">
+        <div></div>
+        <button class="dp" onclick="move(0,-1)">▲</button>
+        <div></div>
+        <button class="dp" onclick="move(-1,0)">◄</button>
+        <div class="dp center">✦</div>
+        <button class="dp" onclick="move(1,0)">►</button>
+        <div></div>
+        <button class="dp" onclick="move(0,1)">▼</button>
+        <div></div>
+      </div>
+      <div id="actBtns">
+        <button class="ab p" onclick="doSearch()">🔍 Искать</button>
+        <button class="ab w" onclick="useStimpak()">💉 Стимпак</button>
+        <button class="ab" onclick="useRadaway()">☢ РадАвей</button>
+        <button class="ab d" onclick="useMentats()">🧠 Ментаты</button>
+      </div>
+    </div>
+ 
+    <div id="tabs">
+      <button class="tab active" onclick="openTab('inv')">ИНВЕНТАРЬ</button>
+      <button class="tab" onclick="openTab('equip')">ЭКИПИРОВКА</button>
+    </div>
+    <div class="rpanel open" id="panelInv"><div class="rscroll" id="invList"></div></div>
+    <div class="rpanel" id="panelEquip"><div class="rscroll" id="equipList"></div></div>
+  </div>
+</main>
+ 
+<script>
+// ════════════ ДАННЫЕ ════════════
+const WEAPONS={
+  fists:    {id:'fists',   name:'Кулаки',             dmgDice:4, dmgMod:0, val:0,   desc:'1d4',    type:'weapon'},
+  tire_iron:{id:'tire_iron',name:'Монтировка',         dmgDice:6, dmgMod:1, val:10,  desc:'1d6+1',  type:'weapon'},
+  knife:    {id:'knife',   name:'Боевой нож',          dmgDice:4, dmgMod:3, val:25,  desc:'1d4+3',  type:'weapon'},
+  pipe_gun: {id:'pipe_gun',name:'Труба-пистолет',      dmgDice:6, dmgMod:2, val:30,  desc:'1d6+2',  type:'weapon'},
+  bb_gun:   {id:'bb_gun',  name:'Пистолет BB',         dmgDice:6, dmgMod:1, val:20,  desc:'1d6+1',  type:'weapon'},
+  mm10:     {id:'mm10',    name:'10мм Пистолет',       dmgDice:8, dmgMod:2, val:60,  desc:'1d8+2',  type:'weapon'},
+  laser:    {id:'laser',   name:'Лазерный пистолет',   dmgDice:8, dmgMod:3, val:90,  desc:'1d8+3',  type:'weapon'},
+  shotgun:  {id:'shotgun', name:'Дробовик',            dmgDice:10,dmgMod:3, val:100, desc:'1d10+3', type:'weapon'},
+  hunting:  {id:'hunting', name:'Охотничья винтовка',  dmgDice:12,dmgMod:2, val:120, desc:'1d12+2', type:'weapon'},
+  plasma:   {id:'plasma',  name:'Плазменный пистолет', dmgDice:10,dmgMod:4, val:150, desc:'1d10+4', type:'weapon'},
+  minigun:  {id:'minigun', name:'Миниган',             dmgDice:6, dmgMod:6, val:200, desc:'1d6+6×3',type:'weapon'},
+};
+const ARMORS={
+  vault:    {id:'vault',   name:'Комбинезон Убежища',  def:2,radDef:1,val:60,  type:'armor'},
+  raider:   {id:'raider',  name:'Рейдерские лохмотья', def:1,radDef:0,val:20,  type:'armor'},
+  road:     {id:'road',    name:'Дорожный жакет',      def:2,radDef:0,val:40,  type:'armor'},
+  leather:  {id:'leather', name:'Кожаный жилет',       def:3,radDef:0,val:55,  type:'armor'},
+  mercenary:{id:'mercenary',name:'Броня наёмника',     def:3,radDef:1,val:80,  type:'armor'},
+  combat:   {id:'combat',  name:'Боевая броня',        def:5,radDef:1,val:120, type:'armor'},
+  metal:    {id:'metal',   name:'Металлическая броня', def:4,radDef:0,val:95,  type:'armor'},
+  hazmat:   {id:'hazmat',  name:'Хазмат-костюм',       def:2,radDef:6,val:150, type:'armor'},
+  tshirt:   {id:'tshirt',  name:'Майка в клеточку',    def:0,radDef:0,val:2,   type:'armor'},
+  pa_frame: {id:'pa_frame',name:'Силовая броня (рама)',def:8,radDef:3,val:400, type:'armor'},
+};
+const CONSUMABLES={
+  stimpak: {id:'stimpak',name:'Стимпак',     heal:30,radHeal:0, boost:null, val:40,type:'consumable'},
+  radaway: {id:'radaway',name:'РадАвей',     heal:0, radHeal:40,boost:null, val:50,type:'consumable'},
+  nuka:    {id:'nuka',   name:'Нюка-Кола',   heal:10,radHeal:0, boost:null, val:15,type:'consumable'},
+  nuka_qt: {id:'nuka_qt',name:'Нюка-Квантум',heal:25,radHeal:10,boost:null, val:80,type:'consumable'},
+  mentats: {id:'mentats',name:'Ментаты',     heal:0, radHeal:0, boost:'luck',val:20,type:'consumable'},
+  buffout: {id:'buffout',name:'Баффаут',     heal:20,radHeal:0, boost:'hp', val:35,type:'consumable'},
+};
+const ENEMIES=[
+  {type:'Крот-крыса',   hp:12,armor:0,dmg:3, xp:5, icon:'🐀',loot:['nuka','knife','stimpak']},
+  {type:'Дикий гуль',   hp:20,armor:0,dmg:6, xp:8, icon:'🧟',loot:['radaway','road','stimpak']},
+  {type:'Рейдер',       hp:28,armor:1,dmg:7, xp:12,icon:'💀',loot:['pipe_gun','raider','stimpak','mentats']},
+  {type:'Рейдер-снайпер',hp:20,armor:1,dmg:10,xp:14,icon:'🎯',loot:['hunting','mm10','mentats']},
+  {type:'Радскорпион',  hp:38,armor:2,dmg:9, xp:16,icon:'🦂',loot:['stimpak','radaway','leather']},
+  {type:'Супермутант',  hp:55,armor:3,dmg:13,xp:28,icon:'👹',loot:['shotgun','combat','buffout']},
+  {type:'Банши',        hp:15,armor:0,dmg:12,xp:18,icon:'👻',loot:['nuka_qt','plasma','mentats']},
+  {type:'Когтемарь',    hp:70,armor:4,dmg:16,xp:40,icon:'🦅',loot:['pa_frame','plasma','stimpak']},
+];
+ 
+// ════════════ 10 СЦЕН С ПРОМТАМИ ════════════
+const SCENES={
+  vault_exit:{
+    label:'// ВЫХОД ИЗ УБЕЖИЩА 101',
+    prompt:'Fallout art: massive retro-futuristic vault door (Vault 101) slowly opening, brilliant light rays streaming through, dust particles, post-apocalyptic, green terminal glow',
+    hue:200,style:'vault'
+  },
+  wasteland_road:{
+    label:'// ЗАБРОШЕННОЕ ШОССЕ',
+    prompt:'Fallout art: desolate two-lane highway through barren nuclear wasteland, rusted abandoned cars, cracked asphalt, toxic ochre sky, dust storms on horizon, muted orange-green palette',
+    hue:85,style:'road'
+  },
+  abandoned_camp:{
+    label:'// БРОШЕННЫЙ ЛАГЕРЬ',
+    prompt:'Fallout art: abandoned survivor campsite at dusk, dying embers of campfire, scattered tin cans and bedrolls, makeshift shelters from scrap metal, eerie quiet, post-nuclear wasteland',
+    hue:45,style:'camp'
+  },
+  raider_camp:{
+    label:'// ЛАГЕРЬ РЕЙДЕРОВ',
+    prompt:'Fallout art: menacing raider camp, skull-topped spiked barricades, burning oil drums, crude warning signs, shadowy figures around fire, dangerous oppressive atmosphere, dark gritty style',
+    hue:20,style:'raidcamp'
+  },
+  city_ruins:{
+    label:'// РУИНЫ СТАРОГО МИРА',
+    prompt:'Fallout art: bombed-out pre-war city at sunset, skeletal skyscrapers, rubble-choked streets, broken windows faintly glowing, radioactive vines growing through concrete, nuclear twilight sky',
+    hue:210,style:'ruin'
+  },
+  radiation_zone:{
+    label:'// РАДИАЦИОННАЯ ЗОНА',
+    prompt:'Fallout art: highly irradiated zone, eerie green-purple glowing fog, warning barrels leaking radioactive waste, grotesque mutated plants, Geiger counter chirping, alien beautiful horror',
+    hue:270,style:'rad'
+  },
+  military_base:{
+    label:'// ВОЕННЫЙ ОБЪЕКТ',
+    prompt:'Fallout art: pre-war US military installation ruins, rusted tank hulks, chain-link topped barbed wire, concrete bunkers, faded patriotic murals peeling off walls, stormy nuclear sky',
+    hue:155,style:'base'
+  },
+  factory_ruins:{
+    label:'// РАЗРУШЕННЫЙ ЗАВОД',
+    prompt:'Fallout art: collapsed industrial factory, toppled smokestacks, toxic lime-green waste pools, broken conveyor belts, corroded catwalks, oppressive smog ceiling, dark industrial decay',
+    hue:175,style:'factory'
+  },
+  market_outpost:{
+    label:'// РЫНОЧНЫЙ ФОРПОСТ',
+    prompt:'Fallout art: bustling post-apocalyptic bazaar, scavenged goods on makeshift stalls, cobbled-together neon signs, survivors bartering, lantern light warm against dark wasteland, hopeful chaos',
+    hue:38,style:'market'
+  },
+  combat_zone:{
+    label:'// СХВАТКА',
+    prompt:'Fallout art: intense wasteland firefight, gun muzzle flashes, dust and smoke explosion, silhouettes exchanging fire among ruins, dramatic high contrast lighting, kinetic action scene',
+    hue:10,style:'combat'
+  },
+};
+ 
+const TILE_TO_SCENE={
+  'убежище':'vault_exit','дорога':'wasteland_road','лагерь':'abandoned_camp',
+  'руины':'city_ruins','радзона':'radiation_zone','база':'military_base',
+  'рынок':'market_outpost','завод':'factory_ruins','рейдлагерь':'raider_camp',
+};
+ 
+// ════════════ АТМОСФЕРНЫЕ ФРАЗЫ ════════════
+const ATMOS={
+  дорога:[
+    'Пыль, ветер и запах горелой резины. Как дома.',
+    'На горизонте — ничего. Это называется оптимизм в чистом виде.',
+    'Радиация сегодня умеренная. По меркам пустоши — прекрасный день.',
+    'Тихо. Подозрительно тихо. Пустошь не умеет быть тихой по-доброму.',
+    'Ноги несут вперёд. Назад идти уже поздно.',
+    'Две полосы асфальта ведут в никуда. Идеальный маршрут.',
+    'Ржавый знак «Добро пожаловать» лежит в канаве. Честная метафора.',
+    'Ботинок без пары у обочины. Философия пустоши.',
+    'Ни машины, ни живой души. Зато никто не спрашивает, куда идёшь.',
+    'Провода оборваны. Электричество — роскошь прошлого века.',
+    'Запах серы. Либо геотермия, либо что-то плохое. Скорее второе.',
+    'Щебень скрипит под ногами. Единственная музыка пустоши.',
+    'Дорожная разметка едва видна. Правила тоже никто не помнит.',
+    'На столбе висит объявление «Разыскивается». Ваше фото? Возможно.',
+    'Сухой горячий ветер гонит мусор. Прогноз погоды: без изменений.',
+    'Где-то вдалеке воет сирена. Или это просто ветер. Или нет.',
+    'Тени длинные. Солнце ленивое. Враги — нет.',
+    'Горизонт обманчиво близко. Как всегда бывает с горизонтами.',
+    'Кто-то нарисовал улыбку на знаке радиационной опасности. Юморист.',
+    'Брошенная тележка из супермаркета. Экономика рухнула, а тележка осталась.',
+  ],
+  лагерь:[
+    'Кто-то здесь ночевал совсем недавно. Ушёл не своими ногами.',
+    'Догорающий костёр. Тепло. Уютно. Опасно.',
+    'Консервные банки и чьи-то надежды — всё одинаково пусто.',
+    'Запах горелой собачатины. В пустоши это называется кулинарией.',
+    'Матрас, дыры, крысы. Звёздный отель пустоши.',
+    'Записка: «Я вернусь». Не вернётся.',
+    'Ящик из-под боеприпасов служит столом. Многофункциональная мебель.',
+    'Над углями ещё поднимается дымок. Хозяева ушли недавно.',
+    'Банка бобов у огня. Тронуть или нет — вот вопрос.',
+    'Колышки от палатки торчат из земли. Палатки нет.',
+    'Оловянная кружка. В ней — старый дождь.',
+    'Потёртая карта приколота к стволу. Маршрут нацарапан углём.',
+    'Два стула и один стол. Для одного кого-то, которого больше нет.',
+  ],
+  руины:[
+    'Раньше здесь был город. Теперь это просто «раньше».',
+    'Обломки цивилизации буквально под ногами.',
+    'На стене граффити: «Мы вернёмся». Не вернулись.',
+    'Пустые окна смотрят как глаза. Мёртвые, но всё равно неприятно.',
+    'Витрина магазина. Товар на полках. Покупателей нет двести лет.',
+    'Перевёрнутый холодильник посреди улицы. Кто-то очень старался.',
+    'Фотография в разбитой рамке. Улыбающиеся лица. До войны.',
+    'Лестница в никуда. Второй этаж отсутствует.',
+    'Из трубы вытекает что-то зелёное. Водопровод жив. Почти.',
+    'Сейф открыт. Пуст. Кто-то успел раньше.',
+    'Неоновая вывеска мигает. Одна буква из восьми.',
+    'Брошенная детская коляска. Больше ничего не скажу.',
+    'Дерево проросло сквозь асфальт. Молодец, дерево.',
+    'Книга мокнет под дождём. «Как добиться успеха за 21 день».',
+    'Скелет за рулём машины. Куда-то ехал. Никуда не доехал.',
+  ],
+  радзона:[
+    'Счётчик Гейгера заходится истерикой. Завидует чужому здоровью.',
+    'Воздух светится. Это не красиво — это смертельно.',
+    'Трёхголовых кроликов пока нет. Пока.',
+    'Зелёное свечение — это не магия. Хотя результат похожий.',
+    'Знак радиационной опасности лежит на земле. Кто-то не оценил иронию.',
+    'Мутировавшие цветы. Красиво, если не думать о причине.',
+    'Бочки с символом радиации сложены аккуратно. Гордились этой работой.',
+    'Туман зеленоватый. Начинаете чувствовать вкус металла.',
+    'Пустые шприцы РадАвея. Тут кто-то очень старался выжить.',
+    'Каждый шаг — инвестиция в онкологию будущего.',
+    'Дозиметр трезвонит. Стараетесь не читать показания.',
+    'Вода в луже светится. Красиво. И смертельно.',
+  ],
+  база:[
+    'Старая военная база. Что-то пошло не так — иначе зачем бросать.',
+    'Ржавые ворота, выцветшие знаки опасности. Ностальгия.',
+    'Пахнет старой смазкой и разочарованием.',
+    'Кто-то всё ещё ждёт сигнала отбоя. Не дождётся.',
+    'Ящики с маркировкой «Секретно». Секрета больше нет.',
+    'Патрульная вышка кренится. Там никого нет двести лет.',
+    'Военный джип врос в землю. Машины времени из него не выйдет.',
+    'Плакат: «Сегодня ты победил коммунизм?». Риторический вопрос.',
+    'Радарная установка вращается автоматически. Брр.',
+    'В столовой стоят подносы. Обед остывает с 2077 года.',
+  ],
+  убежище:[
+    'Массивные стальные двери медленно открываются. Гидравлика скрипит.',
+    'Первый шаг наружу. Солнце больно бьёт по глазам.',
+    'Воздух снаружи пахнет пылью и... свободой? Или радиацией. Сложно сказать.',
+    'Охранник машет вслед. «Удачи». Звучит почти как «прощай».',
+    'Годы в убежище — один шаг снаружи. Вот и вся разница.',
+  ],
+  рынок:[
+    'Торговцы кричат наперебой. Мусор одного — сокровище другого.',
+    'Прилавки из металлолома. Товары сомнительного происхождения.',
+    '«Стимпак, дешевле некуда!» Ложь, но ассортимент впечатляет.',
+    'Запах жареного мяса. Лучше не спрашивать — чего.',
+    'Нюка-Кола за пять крышек. Инфляция пустоши в действии.',
+  ],
+  завод:[
+    'Ржавые машины молчат двести лет. Работа была адская.',
+    'Токсичные лужи светятся в темноте. Техника безопасности не пережила войну.',
+    'Гигантские трубы торчат в небо. Из них теперь только ветер.',
+    'Конвейер остановился. Деталь, которую он делал, никому не нужна.',
+    'Станок рабочий. Просто некому работать.',
+  ],
+  рейдлагерь:[
+    'Черепа на кольях — дизайнерское решение рейдеров. Минимализм.',
+    'Кто-то написал «Уходи» кровью на камне. Вежливое предупреждение.',
+    'Запах пороха и немытых тел. Типичная эстетика рейдеров.',
+    'Самодельные укрепления. Неказисто, но функционально.',
+    'Лозунги на стенах: «Хаос — это свобода». Ну да, ну да.',
+  ],
+};
+ 
+const LOOT_TABLES={
+  дорога:    ['nuka','stimpak','tire_iron','pipe_gun','road','bb_gun','tshirt'],
+  лагерь:    ['stimpak','nuka','knife','radaway','raider','pipe_gun','buffout','leather'],
+  руины:     ['stimpak','radaway','mm10','road','vault','mentats','laser','metal'],
+  радзона:   ['radaway','hazmat','mentats','stimpak','nuka_qt'],
+  база:      ['mm10','shotgun','combat','stimpak','radaway','hunting','plasma','buffout'],
+  рынок:     ['nuka','nuka_qt','stimpak','radaway','mentats','buffout','bb_gun'],
+  завод:     ['metal','hunting','laser','radaway','tire_iron','pipe_gun'],
+  рейдлагерь:['raider','pipe_gun','knife','stimpak','nuka','mentats'],
+  убежище:   ['vault','stimpak','nuka','radaway'],
+};
+ 
+// ════════════ STATE ════════════
+function freshState(){
+  return{
+    hero:{
+      name:'Пустошник',hp:100,maxHp:100,rad:0,maxRad:100,
+      xp:0,level:1,luck:0,mentatsTurns:0,
+      inventory:[
+        {type:'consumable',ref:'stimpak'},
+        {type:'consumable',ref:'stimpak'},
+        {type:'consumable',ref:'nuka'},
+        {type:'consumable',ref:'radaway'},
+      ],
+      equipped:{weapon:'fists',armor:'vault'},
+    },
+    inCombat:false,currentEnemy:null,
+    pos:{x:20,y:12},map:[],tick:0,logs:[],
+    currentTile:'убежище',currentScene:'vault_exit',alive:true,
+  };
+}
+let state=freshState();
+ 
+function generateMap(){
+  const W=40,H=25,tiles=[];
+  const tTypes=['дорога','дорога','дорога','дорога','лагерь','лагерь','руины','руины','радзона','база','рынок','завод','рейдлагерь'];
+  for(let y=0;y<H;y++){
+    tiles[y]=[];
+    for(let x=0;x<W;x++){
+      tiles[y][x]={type:tTypes[Math.floor(Math.random()*tTypes.length)],hasItem:Math.random()<0.28,itemLooted:false};
+    }
+  }
+  tiles[12][20]={type:'убежище',hasItem:false,itemLooted:true};
+  return tiles;
+}
+ 
+// ════════════ CANVAS SCENES ════════════
+function renderScene(key){
+  const sc=SCENES[key]||SCENES.wasteland_road;
+  const c=document.getElementById('sceneCanvas');
+  const ctx=c.getContext('2d');
+  const W=c.width,H=c.height,h=sc.hue,s=state.tick;
+  ctx.clearRect(0,0,W,H);
+  const r=(seed,mod)=>((seed*2654435761)>>>0)%mod;
+  const gr=(x0,y0,x1,y1,stops)=>{const g=ctx.createLinearGradient(x0,y0,x1,y1);stops.forEach(([p,c])=>g.addColorStop(p,c));return g;};
+ 
+  // sky & ground base
+  ctx.fillStyle=gr(0,0,0,H,[[0,`hsl(${h},22%,4%)`],[.55,`hsl(${h},28%,9%)`],[.56,`hsl(${h},25%,8%)`],[1,`hsl(${h},18%,4%)`]]);
+  ctx.fillRect(0,0,W,H);
+  // horizon glow
+  const hg=ctx.createRadialGradient(W*.5,H*.56,4,W*.5,H*.56,W*.38);
+  hg.addColorStop(0,`hsla(${h},65%,32%,.38)`);hg.addColorStop(1,'transparent');
+  ctx.fillStyle=hg;ctx.fillRect(0,0,W,H);
+  // stars
+  for(let i=0;i<28;i++){ctx.fillStyle=`rgba(255,255,255,${.06+r(i*s+i*3,8)*.04})`;ctx.fillRect(r(i*53+s,W),r(i*31,Math.floor(H*.45)),1,1);}
+ 
+  switch(sc.style){
+    case'vault':{
+      const cx=W*.5,cy=H*.52;
+      ctx.fillStyle=`hsl(210,25%,12%)`;ctx.beginPath();ctx.arc(cx,cy,68,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle=`hsl(210,45%,28%)`;ctx.lineWidth=5;ctx.beginPath();ctx.arc(cx,cy,64,0,Math.PI*2);ctx.stroke();
+      for(let i=0;i<8;i++){const a=i*Math.PI/4;ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(cx+Math.cos(a)*60,cy+Math.sin(a)*60);ctx.strokeStyle=`hsl(210,35%,22%)`;ctx.lineWidth=3;ctx.stroke();}
+      ctx.fillStyle=`hsl(210,70%,55%)`;ctx.beginPath();ctx.arc(cx,cy,11,0,Math.PI*2);ctx.fill();
+      const lg=ctx.createRadialGradient(cx+60,H*.15,5,cx+40,H*.45,130);
+      lg.addColorStop(0,'rgba(180,220,255,.35)');lg.addColorStop(1,'transparent');
+      ctx.fillStyle=lg;ctx.fillRect(0,0,W,H);
+      ctx.fillStyle=gr(0,H*.55,0,H,[[0,`hsl(210,20%,10%)`],[1,`hsl(210,15%,4%)`]]);ctx.fillRect(0,H*.55,W,H*.45);
+      break;
+    }
+    case'road':{
+      ctx.fillStyle=gr(0,H*.56,0,H,[[0,`hsl(${h},12%,10%)`],[1,`hsl(${h},8%,4%)`]]);ctx.fillRect(0,H*.56,W,H*.44);
+      ctx.strokeStyle=`hsl(${h},18%,20%)`;ctx.lineWidth=2;ctx.setLineDash([12,10]);
+      ctx.beginPath();ctx.moveTo(W*.5,H*.56);ctx.lineTo(W*.5,H);ctx.stroke();ctx.setLineDash([]);
+      for(let i=0;i<5;i++){const bx=r(s*3+i*71,W);const by=H*.6+r(s*5+i*37,Math.floor(H*.28));ctx.fillStyle=`hsl(${h},10%,${8+i*2}%)`;ctx.fillRect(bx-18,by-8,36,16);ctx.fillRect(bx-12,by-16,24,8);}
+      break;
+    }
+    case'camp':{
+      ctx.fillStyle=gr(0,H*.56,0,H,[[0,`hsl(${h},22%,9%)`],[1,`hsl(${h},14%,4%)`]]);ctx.fillRect(0,H*.56,W,H*.44);
+      const fx=W*.5,fy=H*.73;
+      const fire=ctx.createRadialGradient(fx,fy,2,fx,fy,30);
+      fire.addColorStop(0,'rgba(255,200,60,.9)');fire.addColorStop(.45,'rgba(255,100,20,.5)');fire.addColorStop(1,'transparent');
+      ctx.fillStyle=fire;ctx.fillRect(fx-32,fy-30,64,60);
+      const fl=ctx.createRadialGradient(fx,fy,4,fx,H*.9,90);
+      fl.addColorStop(0,'hsla(30,70%,28%,.35)');fl.addColorStop(1,'transparent');
+      ctx.fillStyle=fl;ctx.fillRect(0,H*.6,W,H*.4);
+      for(let i=0;i<3;i++){const tx=W*(.18+i*.28),ty=H*.66;ctx.fillStyle=`hsl(${h},18%,${10+i*3}%)`;ctx.beginPath();ctx.moveTo(tx,ty);ctx.lineTo(tx+22,ty+28);ctx.lineTo(tx-22,ty+28);ctx.fill();}
+      break;
+    }
+    case'raidcamp':{
+      ctx.fillStyle=gr(0,H*.56,0,H,[[0,`hsl(${h},18%,8%)`],[1,`hsl(${h},12%,3%)`]]);ctx.fillRect(0,H*.56,W,H*.44);
+      for(let i=0;i<5;i++){
+        const bx=r(s*7+i*43,W);const bh=12+r(i*17,25);
+        ctx.fillStyle=`hsl(${h},20%,${10+i*2}%)`;ctx.fillRect(bx-5,H*.56-bh,10,bh+2);
+        ctx.fillStyle=`hsla(0,80%,50%,.5)`;ctx.beginPath();ctx.moveTo(bx-4,H*.56-bh);ctx.lineTo(bx+4,H*.56-bh);ctx.lineTo(bx,H*.56-bh-8);ctx.fill();
+      }
+      const ff=ctx.createRadialGradient(W*.3,H*.75,2,W*.3,H*.75,22);
+      ff.addColorStop(0,'rgba(255,150,30,.8)');ff.addColorStop(1,'transparent');
+      ctx.fillStyle=ff;ctx.fillRect(W*.12,H*.6,W*.36,H*.4);
+      break;
+    }
+    case'ruin':{
+      ctx.fillStyle=gr(0,H*.56,0,H,[[0,`hsl(${h},12%,8%)`],[1,`hsl(${h},8%,3%)`]]);ctx.fillRect(0,H*.56,W,H*.44);
+      for(let i=0;i<9;i++){const bx=r(s*7+i*53,W);const bh=22+r(s*3+i*37,55);const bw=9+r(i*17,24);ctx.fillStyle=`hsl(${h},12%,${7+i%4*2}%)`;ctx.fillRect(bx,H*.56-bh,bw,bh+2);for(let w=0;w<4;w++){if(r(i*w*7+s,4)>2){ctx.fillStyle=`hsla(${h},60%,50%,${.04+r(i*w,10)*.025})`;ctx.fillRect(bx+2+w*5,H*.56-bh+5+w*8,4,4);}}}
+      break;
+    }
+    case'rad':{
+      ctx.fillStyle=gr(0,0,0,H,[[0,'hsl(280,22%,4%)'],[.5,'hsl(280,28%,7%)'],[1,'hsl(280,18%,3%)']]);ctx.fillRect(0,0,W,H);
+      for(let i=0;i<5;i++){const px=r(s*11+i*41,W);const py=H*.68+r(i*29,Math.floor(H*.22));const pg=ctx.createRadialGradient(px,py,2,px,py,28);pg.addColorStop(0,'rgba(80,255,40,.52)');pg.addColorStop(1,'transparent');ctx.fillStyle=pg;ctx.fillRect(px-28,py-16,56,32);}
+      for(let i=0;i<42;i++){const px=r(s*i*13+i,W);const py=r(s*i*7+i*3,H);ctx.beginPath();ctx.arc(px,py,1+r(i,3)*.5,0,Math.PI*2);ctx.fillStyle=`hsla(${100+r(i,80)},80%,55%,${.14+r(i*3,5)*.08})`;ctx.fill();}
+      break;
+    }
+    case'base':{
+      ctx.fillStyle=gr(0,H*.56,0,H,[[0,`hsl(${h},14%,9%)`],[1,`hsl(${h},9%,3%)`]]);ctx.fillRect(0,H*.56,W,H*.44);
+      ctx.strokeStyle=`hsl(${h},12%,18%)`;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(0,H*.64);ctx.lineTo(W,H*.64);ctx.stroke();
+      for(let i=0;i<22;i++){const fx=i*(W/22);ctx.beginPath();ctx.moveTo(fx,H*.54);ctx.lineTo(fx,H*.64);ctx.strokeStyle=`hsl(${h},12%,16%)`;ctx.lineWidth=1;ctx.stroke();}
+      ctx.fillStyle=`hsl(${h},18%,9%)`;ctx.fillRect(W*.28,H*.44,W*.42,H*.2);ctx.fillStyle=`hsl(${h},14%,12%)`;ctx.fillRect(W*.36,H*.33,W*.26,H*.13);
+      ctx.fillStyle=`hsl(${h},18%,10%)`;ctx.fillRect(W*.04,H*.33,18,H*.32);ctx.fillRect(W*.04-5,H*.31,28,9);
+      break;
+    }
+    case'factory':{
+      ctx.fillStyle=gr(0,0,0,H,[[0,`hsl(${h},18%,4%)`],[1,`hsl(${h},12%,2%)`]]);ctx.fillRect(0,0,W,H);
+      for(let i=0;i<3;i++){const sx=W*(.2+i*.28);const sh=48+i*16;ctx.fillStyle=`hsl(${h},12%,9%)`;ctx.fillRect(sx-8,H*.56-sh,16,sh);ctx.fillRect(sx-6,H*.53-sh-5,12,6);}
+      const tpg=ctx.createRadialGradient(W*.5,H*.82,4,W*.5,H*.82,65);tpg.addColorStop(0,'rgba(40,200,90,.32)');tpg.addColorStop(1,'transparent');ctx.fillStyle=tpg;ctx.fillRect(W*.15,H*.65,W*.7,H*.35);
+      break;
+    }
+    case'market':{
+      ctx.fillStyle=gr(0,H*.56,0,H,[[0,`hsl(${h},26%,11%)`],[1,`hsl(${h},18%,5%)`]]);ctx.fillRect(0,H*.56,W,H*.44);
+      for(let i=0;i<5;i++){const sw=W/5-8;const sx=i*(W/5)+4;ctx.fillStyle=`hsl(${h+i*28},22%,11%)`;ctx.fillRect(sx,H*.6,sw,H*.35);ctx.fillStyle=`hsla(${h+i*40},65%,48%,.45)`;ctx.fillRect(sx,H*.59,sw,4);const lgg=ctx.createRadialGradient(sx+sw/2,H*.6,2,sx+sw/2,H*.6,24);lgg.addColorStop(0,`hsla(${h+i*40},80%,58%,.32)`);lgg.addColorStop(1,'transparent');ctx.fillStyle=lgg;ctx.fillRect(sx-22,H*.44,sw+44,H*.28);}
+      break;
+    }
+    case'combat':{
+      ctx.fillStyle=gr(0,0,0,H,[[0,'hsl(12,28%,5%)'],[.5,'hsl(12,35%,8%)'],[1,'hsl(12,18%,3%)']]);ctx.fillRect(0,0,W,H);
+      const mfg=ctx.createRadialGradient(W*.68,H*.48,3,W*.68,H*.48,55);mfg.addColorStop(0,'rgba(255,200,50,.92)');mfg.addColorStop(.35,'rgba(255,80,0,.5)');mfg.addColorStop(1,'transparent');ctx.fillStyle=mfg;ctx.fillRect(W*.35,H*.18,W*.45,H*.65);
+      for(let i=0;i<6;i++){const dx=r(s*i*11+i,W);const dy=H*.38+r(i*19,Math.floor(H*.42));const dg=ctx.createRadialGradient(dx,dy,3,dx,dy,32);dg.addColorStop(0,'rgba(160,130,90,.22)');dg.addColorStop(1,'transparent');ctx.fillStyle=dg;ctx.fillRect(dx-32,dy-32,64,64);}
+      break;
+    }
+  }
+ 
+  // fog
+  const fog=ctx.createLinearGradient(0,H*.44,0,H*.66);
+  fog.addColorStop(0,'transparent');fog.addColorStop(.5,`hsla(${h},12%,7%,.52)`);fog.addColorStop(1,'transparent');
+  ctx.fillStyle=fog;ctx.fillRect(0,H*.44,W,H*.22);
+  // scanlines
+  ctx.fillStyle='rgba(0,0,0,.11)';for(let y=0;y<H;y+=3)ctx.fillRect(0,y,W,1);
+ 
+  document.getElementById('sceneLabel').textContent=sc.label;
+  document.getElementById('scenePrompt').textContent=`AI prompt: ${sc.prompt.substring(0,70)}…`;
+}
+ 
+// ════════════ LOG ════════════
+function log(text,tone='info'){
+  const t=new Date().toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  state.logs.push({text,tone,t});
+  if(state.logs.length>600)state.logs.shift();
+  const el=document.getElementById('log');
+  const d=document.createElement('div');
+  d.className=`ll ${tone}`;
+  d.innerHTML=`<span class="lt">${t}</span>${text.replace(/&/g,'&amp;').replace(/</g,'&lt;')}`;
+  el.appendChild(d);
+  while(el.children.length>300)el.removeChild(el.firstChild);
+  el.scrollTop=el.scrollHeight;
+  document.getElementById('logCount').textContent=`${state.logs.length} записей`;
+}
+ 
+// ════════════ HUD ════════════
+function updateHUD(){
+  const h=state.hero;
+  const hpP=Math.max(0,h.hp/h.maxHp*100);
+  document.getElementById('hpBar').style.width=hpP+'%';
+  document.getElementById('hpBar').style.background=hpP>50?'linear-gradient(90deg,#388e3c,#76ff03)':hpP>25?'linear-gradient(90deg,#f57f17,#ffd740)':'linear-gradient(90deg,#b71c1c,#ff5252)';
+  document.getElementById('radBar').style.width=Math.max(0,h.rad/h.maxRad*100)+'%';
+  document.getElementById('hpVal').textContent=`${h.hp}/${h.maxHp}`;
+  document.getElementById('radVal').textContent=`${h.rad}/${h.maxRad}`;
+  const w=WEAPONS[h.equipped.weapon]||WEAPONS.fists;
+  const a=h.equipped.armor?ARMORS[h.equipped.armor]:null;
+  document.getElementById('weaponChip').textContent=w.name;
+  document.getElementById('armorChip').textContent=a?a.name:'Нет';
+  document.getElementById('dmgChip').textContent=w.desc;
+  document.getElementById('defChip').textContent=a?a.def:0;
+  document.getElementById('tickChip').textContent=state.tick;
+  document.getElementById('lvlChip').textContent=h.level;
+  document.getElementById('xpChip').textContent=h.xp;
+}
+ 
+// ════════════ TABS ════════════
+function openTab(tab){
+  document.querySelectorAll('.tab').forEach((t,i)=>t.classList.toggle('active',['inv','equip'][i]===tab));
+  document.getElementById('panelInv').classList.toggle('open',tab==='inv');
+  document.getElementById('panelEquip').classList.toggle('open',tab==='equip');
+  if(tab==='equip')renderEquip();else renderInventory();
+}
+ 
+// ════════════ MOVEMENT ════════════
+function move(dx,dy){
+  if(state.inCombat){log('Сначала завершите бой!','warn');return;}
+  if(!state.alive)return;
+  state.pos.x=Math.max(0,Math.min(39,state.pos.x+dx));
+  state.pos.y=Math.max(0,Math.min(24,state.pos.y+dy));
+  state.tick++;
+  if(state.hero.mentatsTurns>0)state.hero.mentatsTurns--;
+ 
+  const tile=state.map[state.pos.y]?.[state.pos.x]||{type:'дорога',hasItem:false,itemLooted:false};
+  state.currentTile=tile.type;
+  const sc=TILE_TO_SCENE[tile.type]||'wasteland_road';
+  state.currentScene=sc;
+  renderScene(sc);
+ 
+  const msgs=ATMOS[tile.type]||ATMOS['дорога'];
+  log(msgs[Math.floor(Math.random()*msgs.length)],'info');
+ 
+  // radiation
+  if(tile.type==='радзона'){
+    const arm=state.hero.equipped.armor?ARMORS[state.hero.equipped.armor]:null;
+    const rdmg=Math.max(0,Math.floor(Math.random()*6)+2-(arm?arm.radDef:0));
+    if(rdmg>0){state.hero.rad=Math.min(state.hero.maxRad,state.hero.rad+rdmg);log(`☢ Радиация +${rdmg} рад. (${state.hero.rad}/${state.hero.maxRad})`,'rad');}
+    else log('☢ Радиационная зона. Защита держит.','rad');
+  }
+ 
+  // loot on tile
+  if(tile.hasItem&&!tile.itemLooted){tile.itemLooted=true;doLoot(true);}
+ 
+  // rad sickness
+  if(state.hero.rad>=50){const sick=Math.ceil(state.hero.rad/30);state.hero.hp=Math.max(0,state.hero.hp-sick);if(state.hero.rad>=70)log(`🤢 Лучевая болезнь —${sick} HP`,'warn');}
+ 
+  // encounter
+  if(Math.random()<(.18+state.hero.level*.01))spawnEnemy();
+ 
+  if(state.hero.hp<=0){playerDied();return;}
+  updateHUD();renderInventory();renderEquip();autosave();
+}
+ 
+// ════════════ LOOT ════════════
+function doLoot(auto=false){
+  const table=LOOT_TABLES[state.currentTile]||LOOT_TABLES['дорога'];
+  const id=table[Math.floor(Math.random()*table.length)];
+  const iW=WEAPONS[id],iA=ARMORS[id],iC=CONSUMABLES[id];
+  if(iC){
+    state.hero.inventory.push({type:'consumable',ref:id});
+    log(`💊 ${auto?'Найдено у дороги: ':''}${iC.name} → инвентарь`,'done');
+  } else if(iW){
+    state.hero.inventory.push({type:'weapon',ref:id});
+    const cur=WEAPONS[state.hero.equipped.weapon||'fists'];
+    const better=(iW.dmgDice+iW.dmgMod)>(cur.dmgDice+cur.dmgMod);
+    log(`🔫 Найдено: ${iW.name}${better?' — лучше текущего! Проверьте инвентарь.':' → инвентарь.'}`,'done');
+  } else if(iA){
+    state.hero.inventory.push({type:'armor',ref:id});
+    const cur=state.hero.equipped.armor?ARMORS[state.hero.equipped.armor]:null;
+    const better=!cur||(iA.def+iA.radDef)>(cur.def+cur.radDef);
+    log(`🛡 Найдено: ${iA.name}${better?' — лучше текущей! Проверьте инвентарь.':' → инвентарь.'}`,'done');
+  }
+}
+ 
+function doSearch(){
+  if(state.inCombat){log('Не лучшее время для шопинга.','warn');return;}
+  const r=Math.random();
+  if(r<.55)doLoot(false);
+  else if(r<.72)log('Порылись в мусоре. Только чьё-то разочарование.','info');
+  else if(r<.87)log('Кто-то уже прибрался здесь до вас. Нагло.','info');
+  else log('Нашли кость. Человеческую. Положили обратно.','info');
+  updateHUD();renderInventory();renderEquip();
+}
+ 
+// ════════════ COMBAT ════════════
+function spawnEnemy(){
+  const pool=ENEMIES.filter(e=>e.xp<=state.hero.level*16+10);
+  const et=pool[Math.floor(Math.random()*pool.length)];
+  const sc=1+(state.hero.level-1)*.12;
+  state.currentEnemy={...et,hp:Math.floor(et.hp*sc),maxHp:Math.floor(et.hp*sc),id:Math.random().toString(36).slice(2)};
+  state.inCombat=true;
+  state.currentScene='combat_zone';
+  renderScene('combat_zone');
+  document.getElementById('combatPanel').classList.add('active');
+  updateEnemyUI();
+  log(`⚠ ${et.icon} ${et.type} атакует! HP: ${state.currentEnemy.hp}, броня: ${et.armor}`,'combat');
+}
+function updateEnemyUI(){
+  const e=state.currentEnemy;if(!e)return;
+  document.getElementById('enemyName').textContent=`${e.icon} ${e.type}`;
+  document.getElementById('enemyHpBar').style.width=Math.max(0,e.hp/e.maxHp*100)+'%';
+  document.getElementById('enemyHpVal').textContent=`HP: ${e.hp}/${e.maxHp}  Броня: ${e.armor}`;
+}
+function roll(n){return Math.floor(Math.random()*n)+1;}
+ 
+function doAttack(){
+  if(!state.inCombat||!state.currentEnemy)return;
+  const e=state.currentEnemy,h=state.hero;
+  const w=WEAPONS[h.equipped.weapon||'fists'];
+  const lb=h.mentatsTurns>0?3:0;
+  // hero attack
+  const hr=roll(20)+lb;
+  if(hr>=7+e.armor){
+    const dmg=Math.max(1,roll(w.dmgDice)+w.dmgMod-Math.floor(e.armor/2));
+    e.hp=Math.max(0,e.hp-dmg);
+    log(`💥 d20:${hr} → ${e.icon} ${e.type} −${dmg} HP`,'combat');
+  } else log(`💨 d20:${hr} — мимо!`,'combat');
+  if(e.hp<=0){endCombat(true);return;}
+  // enemy attack
+  const ea=h.equipped.armor?ARMORS[h.equipped.armor].def:0;
+  const er=roll(20);
+  if(er>=7+Math.floor(ea/2)){
+    const ed=Math.max(1,e.dmg-Math.floor(ea/2));
+    h.hp=Math.max(0,h.hp-ed);
+    log(`🩸 ${e.icon} d20:${er} → герой −${ed} HP`,'combat');
+    if(h.hp<=0){playerDied();return;}
+  } else log(`🛡 ${e.type} d20:${er} — промах!`,'combat');
+  // emergency stimpak
+  if(h.hp>0&&h.hp<=15){const si=h.inventory.findIndex(i=>i.type==='consumable'&&i.ref==='stimpak');if(si!==-1){h.inventory.splice(si,1);h.hp=Math.min(h.maxHp,h.hp+30);log('💉 Автостимпак! +30 HP','done');}}
+  updateEnemyUI();updateHUD();
+}
+ 
+function doFlee(){
+  if(!state.inCombat)return;
+  const r=roll(20)+(state.hero.mentatsTurns>0?2:0);
+  if(r>=10){log(`🏃 Сбежали (d20:${r})! Трусость — тоже стратегия.`,'warn');endCombat(false,true);}
+  else{
+    const ed=Math.max(1,state.currentEnemy.dmg);state.hero.hp=Math.max(0,state.hero.hp-ed);
+    log(`🚫 Побег не удался (d20:${r}). Удар в спину −${ed} HP`,'combat');
+    if(state.hero.hp<=0){playerDied();return;}
+    updateHUD();
+  }
+}
+ 
+function endCombat(won,fled=false){
+  const e=state.currentEnemy;
+  if(won&&e){
+    const dlines=[`✅ ${e.icon} ${e.type} повержен!`,`✅ ${e.icon} ${e.type} уничтожен. Пустошь чуть безопаснее.`,`✅ ${e.icon} ${e.type} больше не проблема.`];
+    log(dlines[roll(dlines.length)-1],'done');
+    state.hero.xp+=e.xp;log(`⭐ +${e.xp} XP (всего: ${state.hero.xp})`,'done');
+    checkLevelUp();
+    if(Math.random()<.65&&e.loot.length){
+      const lid=e.loot[Math.floor(Math.random()*e.loot.length)];
+      const lW=WEAPONS[lid],lA=ARMORS[lid],lC=CONSUMABLES[lid];
+      if(lC){state.hero.inventory.push({type:'consumable',ref:lid});log(`🎁 Лут: ${lC.name}`,'done');}
+      else if(lW){state.hero.inventory.push({type:'weapon',ref:lid});log(`🎁 Лут: ${lW.name} → инвентарь`,'done');}
+      else if(lA){state.hero.inventory.push({type:'armor',ref:lid});log(`🎁 Лут: ${lA.name} → инвентарь`,'done');}
+    }
+  }
+  state.inCombat=false;state.currentEnemy=null;
+  document.getElementById('combatPanel').classList.remove('active');
+  const sc=TILE_TO_SCENE[state.currentTile]||'wasteland_road';
+  state.currentScene=sc;renderScene(sc);
+  updateHUD();renderInventory();renderEquip();
+}
+ 
+function checkLevelUp(){
+  if(state.hero.xp>=state.hero.level*20){
+    state.hero.level++;state.hero.maxHp+=10;state.hero.hp=Math.min(state.hero.hp+20,state.hero.maxHp);
+    log(`🆙 УРОВЕНЬ ${state.hero.level}! Макс. HP +10`,'done');
+  }
+}
+ 
+// ════════════ CONSUMABLES ════════════
+function useStimpak(){
+  if(state.hero.hp>=state.hero.maxHp){log('HP полные.','info');return;}
+  const i=state.hero.inventory.findIndex(x=>x.type==='consumable'&&x.ref==='stimpak');
+  if(i===-1){log('Стимпаков нет.','warn');return;}
+  state.hero.inventory.splice(i,1);state.hero.hp=Math.min(state.hero.maxHp,state.hero.hp+30);
+  log('💉 Стимпак +30 HP','done');updateHUD();renderInventory();
+}
+function useRadaway(){
+  if(state.hero.rad===0){log('Радиации нет.','info');return;}
+  const i=state.hero.inventory.findIndex(x=>x.type==='consumable'&&x.ref==='radaway');
+  if(i===-1){log('РадАвея нет.','warn');return;}
+  state.hero.inventory.splice(i,1);state.hero.rad=Math.max(0,state.hero.rad-40);
+  log('☢ РадАвей −40 рад','done');updateHUD();renderInventory();
+}
+function useMentats(){
+  const i=state.hero.inventory.findIndex(x=>x.type==='consumable'&&x.ref==='mentats');
+  if(i===-1){log('Ментатов нет.','warn');return;}
+  state.hero.inventory.splice(i,1);state.hero.mentatsTurns=5;state.hero.luck=3;
+  log('🧠 Ментаты! +3 удача на 5 ходов.','done');updateHUD();renderInventory();
+}
+ 
+// ════════════ INVENTORY ════════════
+function renderInventory(){
+  const list=document.getElementById('invList');list.innerHTML='';
+  const h=state.hero;
+  if(!h.inventory.length){
+    list.innerHTML='<div style="color:#2a4a2a;font-size:11px;text-align:center;padding:24px">Рюкзак пуст.</div>';return;
+  }
+  const groups={weapon:[],armor:[],consumable:[]};
+  h.inventory.forEach((item,idx)=>{if(groups[item.type])groups[item.type].push({item,idx});});
+  const labels={weapon:'🔫 ОРУЖИЕ',armor:'🛡 БРОНЯ',consumable:'💊 РАСХОДНИКИ'};
+  for(const[type,items]of Object.entries(groups)){
+    if(!items.length)continue;
+    const sh=document.createElement('div');sh.className='sec-head';sh.textContent=labels[type];list.appendChild(sh);
+    items.forEach(({item,idx})=>{
+      const ref=item.ref;const d=WEAPONS[ref]||ARMORS[ref]||CONSUMABLES[ref];if(!d)return;
+      const isEq=(type==='weapon'&&h.equipped.weapon===ref)||(type==='armor'&&h.equipped.armor===ref);
+      const row=document.createElement('div');row.className='ii'+(isEq?' eq':'');
+      let stat='',btn='';
+      if(type==='weapon'){stat=`⚡${d.desc}`;btn='Надеть';}
+      else if(type==='armor'){stat=`🛡${d.def}/☢${d.radDef}`;btn='Надеть';}
+      else{stat=d.heal?`❤+${d.heal}`:d.radHeal?`☢-${d.radHeal}`:'✨';btn='Принять';}
+      const badge=isEq?'<span class="ii-badge eq-badge">ЭКИ</span>':'';
+      row.innerHTML=`${badge}<span class="ii-name" title="${d.name}">${d.name}</span><span class="ii-stat">${stat}</span><button class="ii-btn" onclick="useItem(${idx})">${btn}</button>`;
+      list.appendChild(row);
+    });
+  }
+}
+ 
+function useItem(idx){
+  const item=state.hero.inventory[idx];if(!item)return;
+  const ref=item.ref;
+  if(item.type==='consumable'){
+    const c=CONSUMABLES[ref];
+    if(c.heal){state.hero.hp=Math.min(state.hero.maxHp,state.hero.hp+c.heal);log(`💊 ${c.name} +${c.heal} HP`,'done');}
+    if(c.radHeal){state.hero.rad=Math.max(0,state.hero.rad-c.radHeal);log(`💊 ${c.name} −${c.radHeal} рад`,'done');}
+    if(c.boost==='luck'){state.hero.mentatsTurns=5;state.hero.luck=3;log('🧠 Ментаты! Удача +3','done');}
+    if(c.boost==='hp'){state.hero.maxHp+=5;state.hero.hp=Math.min(state.hero.maxHp,state.hero.hp+c.heal);log(`💪 ${c.name} Макс.HP+5`,'done');}
+    state.hero.inventory.splice(idx,1);
+  } else if(item.type==='weapon'){
+    const old=state.hero.equipped.weapon;
+    if(old&&old!=='fists')state.hero.inventory.push({type:'weapon',ref:old});
+    state.hero.equipped.weapon=ref;state.hero.inventory.splice(idx,1);
+    log(`🔫 Экипировано: ${WEAPONS[ref].name}`,'done');
+  } else if(item.type==='armor'){
+    const old=state.hero.equipped.armor;
+    if(old)state.hero.inventory.push({type:'armor',ref:old});
+    state.hero.equipped.armor=ref;state.hero.inventory.splice(idx,1);
+    log(`🛡 Экипировано: ${ARMORS[ref].name}`,'done');
+  }
+  updateHUD();renderInventory();renderEquip();
+}
+ 
+// ════════════ EQUIP PANEL ════════════
+function renderEquip(){
+  const list=document.getElementById('equipList');list.innerHTML='';
+  const h=state.hero;
+  const w=WEAPONS[h.equipped.weapon||'fists'];
+  const a=h.equipped.armor?ARMORS[h.equipped.armor]:null;
+ 
+  const sh1=document.createElement('div');sh1.className='sec-head';sh1.textContent='⚙ НАДЕТОЕ СНАРЯЖЕНИЕ';list.appendChild(sh1);
+  [{icon:'🔫',lbl:'Оружие',name:w.name,stat:`Урон: ${w.desc}`},
+   {icon:'🛡',lbl:'Броня',name:a?a.name:'— Не надета —',stat:a?`Защита: ${a.def}  Рад: ${a.radDef}`:'Без защиты'}
+  ].forEach(sl=>{
+    const r=document.createElement('div');r.className='eslot';
+    r.innerHTML=`<div class="eslot-icon">${sl.icon}</div><div class="eslot-info"><div class="eslot-label">${sl.lbl}</div><div class="eslot-name">${sl.name}</div><div class="eslot-stat">${sl.stat}</div></div>`;
+    list.appendChild(r);
+  });
+ 
+  const sh2=document.createElement('div');sh2.className='sec-head';sh2.textContent='📊 ХАРАКТЕРИСТИКИ';list.appendChild(sh2);
+  [['Уровень',h.level],['Опыт',`${h.xp}/${h.level*20}`],['Здоровье',`${h.hp}/${h.maxHp}`],
+   ['Радиация',`${h.rad}/${h.maxRad}`],['Удача',`${h.luck}${h.mentatsTurns>0?` (+3 ещё ${h.mentatsTurns}ход)`:''}` ],['Шагов',state.tick]
+  ].forEach(([l,v])=>{
+    const r=document.createElement('div');r.style.cssText='display:flex;justify-content:space-between;padding:5px 4px;font-size:11px;border-bottom:1px solid #0d1e0d';
+    r.innerHTML=`<span style="color:#3a5a3a">${l}</span><span style="color:var(--accent2)">${v}</span>`;list.appendChild(r);
+  });
+ 
+  const sh3=document.createElement('div');sh3.className='sec-head';sh3.textContent='🎒 ИТОГО В РЮКЗАКЕ';list.appendChild(sh3);
+  const counts={};
+  h.inventory.forEach(i=>{const d=WEAPONS[i.ref]||ARMORS[i.ref]||CONSUMABLES[i.ref];if(d)counts[d.name]=(counts[d.name]||0)+1;});
+  if(!Object.keys(counts).length){
+    const e=document.createElement('div');e.style.cssText='color:#2a3a2a;font-size:10px;text-align:center;padding:8px';e.textContent='Рюкзак пуст';list.appendChild(e);
+  } else {
+    Object.entries(counts).forEach(([name,cnt])=>{
+      const r=document.createElement('div');r.style.cssText='display:flex;justify-content:space-between;padding:4px;font-size:10px;border-bottom:1px solid #0a140a';
+      r.innerHTML=`<span style="color:#5a7a5a">${name}</span><span style="color:var(--warn)">×${cnt}</span>`;list.appendChild(r);
+    });
+  }
+}
+ 
+// ════════════ DEATH & RESTART ════════════
+const DEATH_MSGS=[
+  'Ваше тело удобрит почву пустоши. Спасибо за вклад в экосистему.',
+  'Статистика смертности пополнилась. Вы — очередная единица.',
+  'Пустошь снова победила. Она всегда побеждает.',
+  'Следующий выживальщик найдёт ваши кости. Возможно что-то подберёт.',
+  'Гуль пережил апокалипсис. Вы не пережили гуля. Такие дела.',
+  'Счётчик Гейгера пищит. Теперь уже не для вас.',
+  'Пустошь многое видела. Ещё один труп её не удивит.',
+];
+function playerDied(){
+  state.alive=false;state.inCombat=false;
+  document.getElementById('combatPanel').classList.remove('active');
+  document.getElementById('dsTicks').textContent=state.tick;
+  document.getElementById('dsXP').textContent=state.hero.xp;
+  document.getElementById('dsLvl').textContent=state.hero.level;
+  document.getElementById('deathMsg').textContent=DEATH_MSGS[Math.floor(Math.random()*DEATH_MSGS.length)];
+  document.getElementById('deathScreen').classList.add('show');
+  localStorage.removeItem('fallout_pust_save');
+  log('☠ ГЕРОЙ ПОГИБ','warn');
+}
+function restartGame(){
+  document.getElementById('deathScreen').classList.remove('show');
+  localStorage.removeItem('fallout_pust_save');
+  document.getElementById('log').innerHTML='';
+  state=freshState();state.map=generateMap();
+  updateHUD();renderInventory();renderEquip();
+  showVaultIntro();
+}
+ 
+// ════════════ VAULT INTRO ════════════
+const VAULT_LINES=[
+  'Год 2287. Двести лет после ядерной войны.',
+  'Вы провели всю жизнь в Убежище 101.',
+  'Сегодня всё изменилось.',
+  'Смотритель мёртв. Двери открыты. Выбора нет.',
+  '— — —',
+  'Добро пожаловать в пустоши, Пустошник.',
+  'Комбинезон Убежища — на вас.',
+  'Четыре аптечки в кармане. Удача — неизвестна.',
+  '— — —',
+  'Удачи. Она вам понадобится.',
+];
+function showVaultIntro(){
+  const intro=document.getElementById('vaultIntro');
+  const txt=document.getElementById('vaultText');
+  const btn=document.getElementById('vaultBtn');
+  intro.style.display='flex';txt.textContent='';btn.style.display='none';
+  let li=0,ci=0;
+  function tick(){
+    if(li>=VAULT_LINES.length){btn.style.display='inline-block';return;}
+    const line=VAULT_LINES[li];
+    if(ci<line.length){txt.textContent+=line[ci];ci++;setTimeout(tick,38);}
+    else{txt.textContent+='\n';li++;ci=0;setTimeout(tick,480);}
+  }
+  tick();
+}
+function startGame(){
+  document.getElementById('vaultIntro').style.display='none';
+  renderScene('vault_exit');
+  log('🚪 Двери Убежища 101 открылись. Первый шаг на поверхности.','vault');
+  log('На вас: Комбинезон Убежища (защита 2, рад.защ 1).','vault');
+  log('В кармане: 2× Стимпак, Нюка-Кола, РадАвей.','vault');
+  log('Управление: WASD / стрелки | F — атака | R — бежать','system');
+}
+ 
+// ════════════ SAVE / LOAD ════════════
+function saveGame(){
+  try{localStorage.setItem('fallout_pust_save',JSON.stringify({state}));log('💾 Прогресс сохранён.','system');}
+  catch(e){log('❌ Ошибка сохранения.','warn');}
+}
+function autosave(){try{localStorage.setItem('fallout_pust_save',JSON.stringify({state}));}catch(e){}}
+function loadGame(){
+  try{
+    const raw=localStorage.getItem('fallout_pust_save');
+    if(raw){
+      const data=JSON.parse(raw);
+      state={...freshState(),...data.state};
+      if(!state.map||!state.map.length)state.map=generateMap();
+      state.currentTile=state.currentTile||'дорога';
+      state.currentScene=state.currentScene||'wasteland_road';
+      renderScene(state.currentScene);
+      log('📂 Сохранение загружено. Продолжаем.','system');
+      updateHUD();renderInventory();renderEquip();
+      return true;
+    }
+  }catch(e){}
+  return false;
+}
+ 
+// ════════════ KEYBOARD ════════════
+window.addEventListener('keydown',e=>{
+  const k=e.key.toLowerCase();
+  if(['arrowup','arrowdown','arrowleft','arrowright','w','a','s','d'].includes(k))e.preventDefault();
+  if(k==='arrowup'||k==='w')move(0,-1);
+  if(k==='arrowdown'||k==='s')move(0,1);
+  if(k==='arrowleft'||k==='a')move(-1,0);
+  if(k==='arrowright'||k==='d')move(1,0);
+  if(k==='f'&&state.inCombat)doAttack();
+  if(k==='r'&&state.inCombat)doFlee();
+  if(k==='i')openTab('inv');
+  if(k==='e')openTab('equip');
+});
+ 
+// ════════════ INIT ════════════
+window.addEventListener('load',()=>{
+  state.map=generateMap();
+  if(!loadGame())showVaultIntro();
+});
+</script>
+</body>
+</html
