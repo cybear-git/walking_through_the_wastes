@@ -22,6 +22,26 @@ $pdo = getDbConnection();
 $action = $_GET['action'] ?? '';
 $input = json_decode(file_get_contents('php://input'), true);
 
+// Rate limiting для критичных endpoints
+$rateLimits = [
+    'register' => ['max' => 5, 'window' => 300],   // 5 регистраций за 5 минут
+    'login' => ['max' => 10, 'window' => 60],      // 10 попыток входа в минуту
+    'save' => ['max' => 30, 'window' => 60],       // 30 сохранений в минуту
+    'load' => ['max' => 30, 'window' => 60],       // 30 загрузок в минуту
+];
+
+if (isset($rateLimits[$action])) {
+    $limit = checkRateLimit($action, $rateLimits[$action]['max'], $rateLimits[$action]['window']);
+    if (!$limit['allowed']) {
+        http_response_code(429);
+        echo json_encode([
+            'error' => $limit['message'],
+            'retry_after' => $limit['retry_after']
+        ]);
+        exit;
+    }
+}
+
 try {
     switch ($action) {
         case 'register':

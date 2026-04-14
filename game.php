@@ -6,6 +6,7 @@
 
 session_start();
 require_once 'config.php';
+require_once 'game_enhancements.php'; // Подключение улучшенных игровых механик
 initDatabase();
 
 header('Content-Type: application/json; charset=utf-8');
@@ -373,6 +374,14 @@ function handleMove($pdo, $input, $userId) {
     $state['pos']['y'] += $dy;
     $state['tick']++;
     
+    // Обновление погоды
+    updateWeather($state);
+    
+    // Добавление локации в посещённые
+    if (!isset($state['visited_locations'])) {
+        $state['visited_locations'] = [];
+    }
+    
     // Генерация новой локации
     $tiles = ['дорога','лагерь','руины','радзона','база','рынок','завод','рейдлагерь'];
     $rand = random_int(1, 100);
@@ -389,8 +398,14 @@ function handleMove($pdo, $input, $userId) {
     $state['currentTile'] = $newTile;
     $state['currentScene'] = TILE_TO_SCENE[$newTile] ?? 'wasteland_road';
     
+    // Добавляем локацию в посещённые
+    if (!in_array($newTile, $state['visited_locations'])) {
+        $state['visited_locations'][] = $newTile;
+    }
+    
     $logs = [];
-    $logs[] = ['time' => date('H:i'), 'msg' => "Вы идёте дальше... ({$state['pos']['x']}, {$state['pos']['y']})", 'type' => 'system'];
+    $weatherInfo = $state['weather']['type'] ?? 'ясно';
+    $logs[] = ['time' => date('H:i'), 'msg' => "Вы идёте дальше... ({$state['pos']['x']}, {$state['pos']['y']}) [Погода: {$weatherInfo}]", 'type' => 'system'];
     $logs[] = ['time' => date('H:i'), 'msg' => getPhrase($newTile), 'type' => 'info'];
     
     // Радиация в радзоне
@@ -398,18 +413,32 @@ function handleMove($pdo, $input, $userId) {
         $radGain = rollDice(1, 6);
         $state['hero']['rad'] = min(100, $state['hero']['rad'] + $radGain);
         $logs[] = ['time' => date('H:i'), 'msg' => "Вы получили {$radGain} ед. радиации!", 'type' => 'rad'];
+        
+        // Проверка достижения "Радиоактивный"
+        if ($userId && $state['hero']['rad'] >= 100) {
+            checkAchievements($pdo, $userId, $state);
+        }
     }
     
-    // Случайная встреча
+    // Случайная встреча с учётом погоды
     $distance = abs($state['pos']['x']) + abs($state['pos']['y']);
     $baseChance = 0.20 + min(0.25, $distance * 0.01);
     
-    if ((random_int(1, 100) / 100) < $baseChance && $newTile !== 'рынок' && $newTile !== 'убежище') {
+    // Модификатор от погоды
+    $weatherMod = $state['weather']['encounter_mod'] ?? 0;
+    $finalChance = max(0.05, min(0.95, $baseChance + $weatherMod / 100));
+    
+    if ((random_int(1, 100) / 100) < $finalChance && $newTile !== 'рынок' && $newTile !== 'убежище') {
         $enemy = selectEnemyForTile($newTile, $state['hero']['level'], $distance);
         $state['currentEnemy'] = $enemy;
         $state['inCombat'] = true;
         $state['currentScene'] = 'combat_zone';
         $logs[] = ['time' => date('H:i'), 'msg' => "⚔ НА ВАС НАПАДАЕТ {$enemy['type']}!", 'type' => 'combat'];
+    }
+    
+    // Обновление прогресса ежедневных заданий (путешествие)
+    if ($userId) {
+        updateDailyQuestProgress($pdo, $userId, 'travel', 1);
     }
     
     $state['logs'] = array_merge($state['logs'], $logs);
@@ -501,6 +530,26 @@ function handleSearch($pdo, $input, $userId) {
             $logs[] = ['time' => date('H:i'), 'msg' => "⚠️ Инвентарь переполнен! (Вес: ".number_format($currentWeight, 1)."/{$maxWeight})", 'type' => 'warn'];
         } else {
             $state['hero']['inventory'][] = $found;
+            $logs[] = ['time' => date('H:i'), 'msg' => "🎁 Вы нашли: {$item['name']}", 'type' => 'done'];
+            $foundSomething = true;
+            
+            // Обновление прогресса ежедневных заданий (сбор предметов)
+            if ($userId) {
+                updateDailyQuestProgress($pdo, $userId, 'loot', 1);
+            }
+        }
+    } else {
+        $logs[] = ['time' => date('H:i'), 'msg' => "Вы ничего не нашли...", 'type' => 'info'];
+    }
+    
+    $state['logs'] = array_merge($state['logs'], $logs);
+    $_SESSION['game_state'] = $state;
+    
+    if ($userId) saveGameToDb($pdo, $userId, $state);
+    
+    return json_encode(['success' => true, 'state' => $state, 'logs' => $logs]);
+        } else {
+            $state['hero']['inventory'][] = $found;
             $itemName = $item['name'] ?? $found;
             $logs[] = ['time' => date('H:i'), 'msg' => "🔍 Вы нашли: {$itemName}! (+{$itemWeight}кг)", 'type' => 'done'];
             $foundSomething = true;
@@ -554,7 +603,7 @@ function handleAttack($pdo, $input, $userId) {
     
     $enemy = &$state['currentEnemy'];
     $hero = &$state['hero'];
-    $wpn = WEAPONS[$hero['weapon']];
+    $wpn = WEAPONS[$hero['weapon']] ?? ['dmgDice' => 4, 'dmgMod' => 0];
     $logs = [];
     
     // Шанс поломки оружия (5%)
@@ -563,18 +612,27 @@ function handleAttack($pdo, $input, $userId) {
         $logs[] = ['time' => date('H:i'), 'msg' => "⚠️ Ваше оружие {$wpn['name']} сломалось!", 'type' => 'warn'];
     }
     
-    // Атака героя
+    // Атака героя с использованием улучшенной системы расчёта урона
     $hitChance = 40 + $hero['agi'] * 5 + $hero['per'] * 3;
     $critChance = 0.05 + $hero['luck'] * 0.01;
+    
+    // Применение эффектов погоды к шансу попадания
+    applyWeatherEffects($state, $hitChance, $dmg);
     
     if (random_int(1, 100) > $hitChance) {
         $logs[] = ['time' => date('H:i'), 'msg' => "Вы промахнулись по {$enemy['type']}!", 'type' => 'warn'];
     } else {
-        $dmg = rollDice(1, $wpn['dmgDice']) + $wpn['dmgMod'] + floor($hero['str'] / 2);
-        $isCrit = (random_int(1, 100) / 100) < $critChance;
-        $finalDmg = $isCrit ? floor($dmg * 1.5) : $dmg;
+        // Используем улучшенную функцию расчёта урона
+        $damageResult = calculateDamage($hero, $enemy, $wpn, $state);
+        $finalDmg = $damageResult['damage'];
+        $isCrit = $damageResult['is_crit'];
+        
         $enemy['hp'] -= $finalDmg;
-        $logs[] = ['time' => date('H:i'), 'msg' => ($isCrit ? '💥 КРИТ! ' : '')."Вы нанесли {$finalDmg} урона {$enemy['type']}", 'type' => 'done'];
+        $logMsg = ($isCrit ? '💥 КРИТ! ' : '')."Вы нанесли {$finalDmg} урона {$enemy['type']}";
+        if ($damageResult['armor_def'] > 0) {
+            $logMsg .= " (броня поглотила {$damageResult['armor_def']})";
+        }
+        $logs[] = ['time' => date('H:i'), 'msg' => $logMsg, 'type' => 'done'];
     }
     
     if ($enemy['hp'] <= 0) {
@@ -582,6 +640,25 @@ function handleAttack($pdo, $input, $userId) {
         $xp = $enemy['xp'];
         $hero['xp'] += $xp;
         $logs[] = ['time' => date('H:i'), 'msg' => "🏆 Вы победили {$enemy['type']}! +{$xp} XP", 'type' => 'done'];
+        
+        // Обновление статистики убийств
+        if ($userId) {
+            $stmt = $pdo->prepare("UPDATE game_stats SET total_kills = total_kills + 1 WHERE player_id = ?");
+            $stmt->execute([$userId]);
+        }
+        
+        // Проверка достижений
+        if ($userId) {
+            $unlocked = checkAchievements($pdo, $userId, $state);
+            foreach ($unlocked as $achievement) {
+                $logs[] = ['time' => date('H:i'), 'msg' => "🏅 Достигнуто: {$achievement['title']}", 'type' => 'done'];
+            }
+        }
+        
+        // Обновление прогресса ежедневных заданий
+        if ($userId) {
+            updateDailyQuestProgress($pdo, $userId, 'kill', 1);
+        }
         
         // Проверка уровня
         $nextLevel = $hero['level'] * 100;
