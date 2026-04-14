@@ -337,6 +337,88 @@ if (isset($_GET['ajax'])) {
             $stats['settings'] = $pdo->query("SELECT COUNT(*) FROM game_settings")->fetchColumn();
             echo json_encode(['success' => true, 'data' => $stats]);
             break;
+
+        // CRUD для пользователей
+        case 'get_users':
+            $stmt = $pdo->query("
+                SELECT p.*, 
+                       (SELECT COUNT(*) FROM game_saves gs WHERE gs.player_id = p.id) as saves_count,
+                       (SELECT MAX(updated_at) FROM game_saves gs WHERE gs.player_id = p.id) as last_played
+                FROM players p 
+                ORDER BY p.created_at DESC
+            ");
+            echo json_encode(['success' => true, 'data' => $stmt->fetchAll()]);
+            break;
+
+        case 'update_user':
+            $id = $_POST['user_id'] ?? 0;
+            $username = trim($_POST['username'] ?? '');
+            $email = trim($_POST['email'] ?? '');
+            $role = $_POST['role'] ?? 'player';
+            $is_active = isset($_POST['is_active']) ? 1 : 0;
+            $new_password = $_POST['new_password'] ?? '';
+            
+            if ($id && $username) {
+                // Проверка на дублирование логина
+                $stmt = $pdo->prepare("SELECT id FROM players WHERE username = ? AND id != ?");
+                $stmt->execute([$username, $id]);
+                if ($stmt->fetch()) {
+                    echo json_encode(['error' => 'Пользователь с таким логином уже существует']);
+                    exit;
+                }
+                
+                // Получаем старые данные для лога
+                $stmt = $pdo->prepare("SELECT * FROM players WHERE id = ?");
+                $stmt->execute([$id]);
+                $oldData = $stmt->fetch();
+                
+                // Обновление данных
+                if (!empty($new_password)) {
+                    $passwordHash = password_hash($new_password, PASSWORD_DEFAULT);
+                    $stmt = $pdo->prepare("
+                        UPDATE players 
+                        SET username = ?, email = ?, role = ?, is_active = ?, password_hash = ?, updated_at = NOW()
+                        WHERE id = ?
+                    ");
+                    $stmt->execute([$username, $email, $role, $is_active, $passwordHash, $id]);
+                } else {
+                    $stmt = $pdo->prepare("
+                        UPDATE players 
+                        SET username = ?, email = ?, role = ?, is_active = ?, updated_at = NOW()
+                        WHERE id = ?
+                    ");
+                    $stmt->execute([$username, $email, $role, $is_active, $id]);
+                }
+                
+                logAdminAction($userId, 'UPDATE_USER', 'players', $id, $oldData, [
+                    'username' => $username,
+                    'email' => $email,
+                    'role' => $role,
+                    'is_active' => $is_active,
+                    'password_changed' => !empty($new_password)
+                ]);
+                echo json_encode(['success' => true]);
+            } else {
+                echo json_encode(['error' => 'Некорректные данные']);
+            }
+            break;
+
+        case 'delete_user':
+            $id = $_POST['user_id'] ?? 0;
+            if ($id && $id != $userId) { // Нельзя удалить самого себя
+                $stmt = $pdo->prepare("SELECT * FROM players WHERE id = ?");
+                $stmt->execute([$id]);
+                $oldData = $stmt->fetch();
+                
+                $stmt = $pdo->prepare("DELETE FROM players WHERE id = ?");
+                $stmt->execute([$id]);
+                
+                logAdminAction($userId, 'DELETE_USER', 'players', $id, $oldData, null);
+                echo json_encode(['success' => true]);
+            } else {
+                echo json_encode(['error' => 'Нельзя удалить себя или некорректный ID']);
+            }
+            break;
             
         default:
             echo json_encode(['error' => 'Неизвестный запрос']);
@@ -368,6 +450,7 @@ if (isset($_GET['ajax'])) {
     
     <div class="tabs">
         <button class="tab active" onclick="showPanel('dashboard')">📊 Дашборд</button>
+        <button class="tab" onclick="showPanel('users')">👥 Пользователи</button>
         <button class="tab" onclick="showPanel('settings')">⚙ Настройки</button>
         <button class="tab" onclick="showPanel('monsters')">👹 Монстры</button>
         <button class="tab" onclick="showPanel('phrases')">💬 Фразы</button>
@@ -380,6 +463,65 @@ if (isset($_GET['ajax'])) {
     <div class="panel active" id="panel-dashboard">
         <h2>📊 СТАТИСТИКА ИГРЫ</h2>
         <div class="stat-grid" id="statsGrid"></div>
+    </div>
+
+    <!-- ПОЛЬЗОВАТЕЛИ -->
+    <div class="panel" id="panel-users">
+        <h2>👥 УПРАВЛЕНИЕ ПОЛЬЗОВАТЕЛЯМИ</h2>
+        <div style="margin-bottom:15px;font-size:11px;color:var(--text-dim)">
+            Управление учётными записями игроков: смена логина, пароля, роли, блокировка
+        </div>
+        <table class="data-table" id="usersTable">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Логин</th>
+                    <th>Email</th>
+                    <th>Роль</th>
+                    <th>Статус</th>
+                    <th>Сохранений</th>
+                    <th>Последняя игра</th>
+                    <th>Действия</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+        
+        <!-- Модальное окно редактирования пользователя -->
+        <div id="userModal" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.8);z-index:1000;align-items:center;justify-content:center">
+            <div style="background:#0a140f;border:2px solid var(--border);border-radius:12px;padding:24px;max-width:500px;width:90%">
+                <h3 style="color:var(--accent);margin-bottom:15px">✏️ Редактирование пользователя</h3>
+                <input type="hidden" id="editUserId">
+                <div class="form-group">
+                    <label>Логин</label>
+                    <input type="text" id="editUsername" placeholder="Логин">
+                </div>
+                <div class="form-group">
+                    <label>Email</label>
+                    <input type="email" id="editEmail" placeholder="Email">
+                </div>
+                <div class="form-group">
+                    <label>Роль</label>
+                    <select id="editRole" style="width:100%;padding:10px;background:#051008;border:1px solid var(--border);color:var(--text);border-radius:6px">
+                        <option value="player">Игрок</option>
+                        <option value="admin">Администратор</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Новый пароль (оставьте пустым для сохранения текущего)</label>
+                    <input type="password" id="editPassword" placeholder="Новый пароль">
+                </div>
+                <div class="form-group">
+                    <label style="display:flex;align-items:center;gap:8px">
+                        <input type="checkbox" id="editActive" checked> Активен
+                    </label>
+                </div>
+                <div style="display:flex;gap:10px;margin-top:20px">
+                    <button class="modal-btn primary" onclick="saveUser()" style="flex:1">💾 Сохранить</button>
+                    <button class="modal-btn" onclick="closeUserModal()" style="flex:1">Отмена</button>
+                </div>
+            </div>
+        </div>
     </div>
 
     <!-- НАСТРОЙКИ -->
@@ -487,6 +629,7 @@ function showPanel(name) {
     event.target.classList.add('active');
     
     if(name==='dashboard') loadDashboard();
+    if(name==='users') loadUsers();
     if(name==='settings') loadSettings();
     if(name==='monsters') loadMonsters();
     if(name==='phrases') loadPhrases();
@@ -635,6 +778,102 @@ async function loadLogs() {
             ${l.record_id ? 'ID: '+l.record_id : ''}
         </div>
     `).join('');
+}
+
+// Управление пользователями
+async function loadUsers() {
+    const res = await fetch('?ajax=get_users');
+    const data = await res.json();
+    if (data.success) {
+        document.getElementById('usersTable').querySelector('tbody').innerHTML = data.data.map(u => `
+            <tr>
+                <td>${u.id}</td>
+                <td><strong>${escapeHtml(u.username)}</strong></td>
+                <td>${escapeHtml(u.email||'—')}</td>
+                <td><span class="badge ${u.role==='admin'?'badge-danger':'badge-warning'}">${u.role==='admin'?'ADMIN':'Игрок'}</span></td>
+                <td>${u.is_active==1?'<span style="color:var(--success)">✓ Активен</span>':'<span style="color:var(--error)">✗ Заблокирован</span>'}</td>
+                <td>${u.saves_count||0}</td>
+                <td>${u.last_played?formatDate(u.last_played):'—'}</td>
+                <td class="actions">
+                    <button class="btn btn-small" onclick="editUser(${u.id},'${escapeJs(u.username)}','${escapeJs(u.email||'')}',${u.role=='admin'?1:0},${u.is_active})">✏️</button>
+                    <button class="btn btn-small btn-danger" onclick="deleteUser(${u.id},'${escapeJs(u.username)}')">🗑</button>
+                </td>
+            </tr>
+        `).join('');
+    }
+}
+
+function editUser(id, username, email, isAdmin, isActive) {
+    document.getElementById('editUserId').value = id;
+    document.getElementById('editUsername').value = username;
+    document.getElementById('editEmail').value = email;
+    document.getElementById('editRole').value = isAdmin ? 'admin' : 'player';
+    document.getElementById('editPassword').value = '';
+    document.getElementById('editActive').checked = isActive == 1;
+    document.getElementById('userModal').style.display = 'flex';
+}
+
+function closeUserModal() {
+    document.getElementById('userModal').style.display = 'none';
+}
+
+async function saveUser() {
+    const data = {
+        user_id: document.getElementById('editUserId').value,
+        username: document.getElementById('editUsername').value,
+        email: document.getElementById('editEmail').value,
+        role: document.getElementById('editRole').value,
+        new_password: document.getElementById('editPassword').value,
+        is_active: document.getElementById('editActive').checked ? 1 : 0
+    };
+    
+    const res = await fetch('?ajax=update_user', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+        body: new URLSearchParams(data)
+    });
+    const result = await res.json();
+    if (result.success) {
+        alert('Пользователь обновлён!');
+        closeUserModal();
+        loadUsers();
+    } else {
+        alert('Ошибка: ' + (result.error || 'Неизвестная ошибка'));
+    }
+}
+
+async function deleteUser(id, username) {
+    if (!confirm('Вы уверены, что хотите удалить пользователя "' + username + '"?\\nЭто действие необратимо!')) return;
+    
+    const res = await fetch('?ajax=delete_user', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+        body: `user_id=${id}`
+    });
+    const result = await res.json();
+    if (result.success) {
+        alert('Пользователь удалён');
+        loadUsers();
+    } else {
+        alert('Ошибка: ' + (result.error || 'Неизвестная ошибка'));
+    }
+}
+
+function escapeHtml(text) {
+    if (!text) return '';
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+
+function escapeJs(text) {
+    if (!text) return '';
+    return text.replace(/'/g, "\\'").replace(/"/g, '\\"').replace(/\n/g, '\\n');
+}
+
+function formatDate(dateStr) {
+    const d = new Date(dateStr);
+    return d.toLocaleDateString('ru-RU') + ' ' + d.toLocaleTimeString('ru-RU', {hour:'2-digit',minute:'2-digit'});
 }
 
 // Автозагрузка при старте

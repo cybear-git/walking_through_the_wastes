@@ -1,6 +1,7 @@
 <?php
 /**
  * Конфигурация базы данных и приложения Fallout: Пустоши
+ * Версия 3.0 - Полное хранение данных в БД с кэшированием
  */
 
 // Настройки подключения к БД
@@ -12,13 +13,16 @@ define('DB_CHARSET', 'utf8mb4');
 
 // Настройки приложения
 define('APP_NAME', 'Fallout: Пустоши');
-define('APP_VERSION', '2.0.0');
+define('APP_VERSION', '3.0.0');
 define('ADMIN_EMAIL', 'admin@fallout.local');
 
 // Сессионные настройки
 define('SESSION_TIMEOUT', 3600); // 1 час
 define('COOKIE_SECURE', false);
 define('COOKIE_HTTPONLY', true);
+
+// Настройки кэширования
+define('CACHE_LIFETIME', 300); // 5 минут
 
 /**
  * Создание подключения к базе данных через PDO
@@ -126,11 +130,13 @@ function initDatabase() {
         icon VARCHAR(10) DEFAULT '🔫',
         min_str INT DEFAULT 0,
         range_type ENUM('melee', 'short', 'medium', 'long') DEFAULT 'melee',
+        category VARCHAR(20) DEFAULT 'common' COMMENT 'common/uncommon/rare/epic/legendary',
         is_active TINYINT(1) DEFAULT 1,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
         INDEX idx_key (item_key),
-        INDEX idx_active (is_active)
+        INDEX idx_active (is_active),
+        INDEX idx_category (category)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     
     CREATE TABLE IF NOT EXISTS items_armors (
@@ -145,11 +151,13 @@ function initDatabase() {
         icon VARCHAR(10) DEFAULT '🛡️',
         slot_type ENUM('body', 'head', 'arms', 'legs') DEFAULT 'body',
         min_str INT DEFAULT 0,
+        category VARCHAR(20) DEFAULT 'common' COMMENT 'common/uncommon/rare/epic/legendary',
         is_active TINYINT(1) DEFAULT 1,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
         INDEX idx_key (item_key),
-        INDEX idx_active (is_active)
+        INDEX idx_active (is_active),
+        INDEX idx_category (category)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     
     CREATE TABLE IF NOT EXISTS items_consumables (
@@ -168,11 +176,13 @@ function initDatabase() {
         value INT DEFAULT 0,
         description TEXT,
         icon VARCHAR(10) DEFAULT '💊',
+        category VARCHAR(20) DEFAULT 'common' COMMENT 'common/uncommon/rare/epic/legendary',
         is_active TINYINT(1) DEFAULT 1,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
         INDEX idx_key (item_key),
-        INDEX idx_active (is_active)
+        INDEX idx_active (is_active),
+        INDEX idx_category (category)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     
     CREATE TABLE IF NOT EXISTS game_monsters (
@@ -186,8 +196,7 @@ function initDatabase() {
         icon VARCHAR(10) DEFAULT '👹',
         loot_table TEXT,
         spawn_weight INT DEFAULT 10,
-        min_level INT DEFAULT 1,
-        max_level INT DEFAULT 100,
+        category INT DEFAULT 1 COMMENT '1-common, 2-uncommon, 3-rare, 4-epic, 5-legendary',
         habitat VARCHAR(100) DEFAULT 'wasteland',
         description TEXT,
         is_active TINYINT(1) DEFAULT 1,
@@ -195,7 +204,8 @@ function initDatabase() {
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
         INDEX idx_key (monster_key),
         INDEX idx_active (is_active),
-        INDEX idx_habitat (habitat)
+        INDEX idx_habitat (habitat),
+        INDEX idx_category (category)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     
     CREATE TABLE IF NOT EXISTS game_scenes (
