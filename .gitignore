@@ -1,28 +1,29 @@
-```gitignore
-# Environment variables
+```
+# Environment
 .env
 .env.local
-.env.*
+*.env.*
+
+# Dependencies
+vendor/
+node_modules/
 
 # Logs
 *.log
 
-# Temporary files
-*.tmp
+# IDE
+.vscode/
+.idea/
 *.swp
+*.swo
 
-# OS generated files
+# OS
 .DS_Store
 Thumbs.db
 
-# Dependencies
-node_modules/
-vendor/
-
-# Build outputs
-dist/
+# Build artifacts
 build/
-target/
+dist/
 *.o
 *.obj
 *.exe
@@ -31,34 +32,25 @@ target/
 *.a
 *.out
 
-# Python specific
+# Python
 __pycache__/
 *.pyc
 *.pyo
 *.pyd
 .Python
-*.egg-info/
-.eggs/
-.coverage
+*.so
+
+# Coverage
 coverage/
 htmlcov/
+.coverage
 
-# PHP specific
-*.php~
-*.php.bak
+# Cache
+.mypy_cache/
+.pytest_cache/
+.cache/
 
-# Editor/IDE
-.vscode/
-.idea/
-*.swp
-*.swo
-
-# Database
-*.db
-*.sqlite
-*.sqlite3
-
-# Compressed files
+# Compressed
 *.zip
 *.gz
 *.tar
@@ -77,8 +69,4 @@ htmlcov/
 *.Z
 *.lz
 *.lzo
-*.tar.gz
-*.tar.bz2
-*.tar.xz
-*.tar.zst
 ```

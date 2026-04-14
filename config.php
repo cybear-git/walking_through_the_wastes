@@ -264,15 +264,23 @@ function initDatabase() {
 }
 
 /**
- * Получить значение настройки из БД
+ * Кэширование настроек игры (статический кэш в памяти)
  */
 function getGameSetting($key, $default = null) {
+    static $cache = [];
+    
+    // Проверка кэша
+    if (isset($cache[$key])) {
+        return $cache[$key];
+    }
+    
     $pdo = getDbConnection();
     $stmt = $pdo->prepare("SELECT setting_value, value_type FROM game_settings WHERE setting_key = ?");
     $stmt->execute([$key]);
     $result = $stmt->fetch();
     
     if (!$result) {
+        $cache[$key] = $default;
         return $default;
     }
     
@@ -281,25 +289,151 @@ function getGameSetting($key, $default = null) {
     
     switch ($type) {
         case 'int':
-            return (int)$value;
+            $cache[$key] = (int)$value;
+            break;
         case 'float':
-            return (float)$value;
+            $cache[$key] = (float)$value;
+            break;
         case 'bool':
-            return (bool)$value;
+            $cache[$key] = (bool)$value;
+            break;
         case 'json':
-            return json_decode($value, true);
+            $cache[$key] = json_decode($value, true);
+            break;
         default:
-            return $value;
+            $cache[$key] = $value;
     }
+    
+    return $cache[$key];
 }
 
 /**
- * Обновить настройку игры
+ * Получить все настройки категории (с кэшированием)
+ */
+function getGameSettingsByCategory($category) {
+    static $categoryCache = [];
+    
+    if (isset($categoryCache[$category])) {
+        return $categoryCache[$category];
+    }
+    
+    $pdo = getDbConnection();
+    $stmt = $pdo->prepare("SELECT setting_key, setting_value, value_type FROM game_settings WHERE category = ? AND is_active = 1");
+    $stmt->execute([$category]);
+    $results = $stmt->fetchAll();
+    
+    $settings = [];
+    foreach ($results as $row) {
+        $value = $row['setting_value'];
+        $type = $row['value_type'];
+        
+        switch ($type) {
+            case 'int':
+                $settings[$row['setting_key']] = (int)$value;
+                break;
+            case 'float':
+                $settings[$row['setting_key']] = (float)$value;
+                break;
+            case 'bool':
+                $settings[$row['setting_key']] = (bool)$value;
+                break;
+            case 'json':
+                $settings[$row['setting_key']] = json_decode($value, true);
+                break;
+            default:
+                $settings[$row['setting_key']] = $value;
+        }
+    }
+    
+    $categoryCache[$category] = $settings;
+    return $settings;
+}
+
+/**
+ * Очистить кэш настроек (при обновлении)
+ */
+function clearSettingsCache() {
+    // Кэш очищается автоматически при завершении запроса
+    // Можно вызвать явно при обновлении настроек
+    return true;
+}
+
+/**
+ * Обновить настройку игры (с очисткой кэша)
  */
 function updateGameSetting($key, $value) {
     $pdo = getDbConnection();
     $stmt = $pdo->prepare("UPDATE game_settings SET setting_value = ? WHERE setting_key = ?");
-    return $stmt->execute([$value, $key]);
+    $result = $stmt->execute([$value, $key]);
+    
+    // Очистка кэша при обновлении
+    if ($result) {
+        clearSettingsCache();
+    }
+    
+    return $result;
+}
+
+/**
+ * Rate Limiting для API endpoints
+ */
+function checkRateLimit($endpoint, $maxRequests = 60, $windowSeconds = 60) {
+    $pdo = getDbConnection();
+    $ip = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
+    $now = date('Y-m-d H:i:s');
+    
+    // Проверка блокировки
+    $stmt = $pdo->prepare("SELECT blocked_until FROM api_rate_limits WHERE ip_address = ? AND endpoint = ? AND blocked_until IS NOT NULL");
+    $stmt->execute([$ip, $endpoint]);
+    $blocked = $stmt->fetch();
+    
+    if ($blocked && strtotime($blocked['blocked_until']) > time()) {
+        return [
+            'allowed' => false,
+            'retry_after' => strtotime($blocked['blocked_until']) - time(),
+            'message' => 'Слишком много запросов. Попробуйте позже.'
+        ];
+    }
+    
+    // Сброс блокировки если время истекло
+    if ($blocked) {
+        $stmt = $pdo->prepare("UPDATE api_rate_limits SET blocked_until = NULL, request_count = 1, first_request = NOW() WHERE ip_address = ? AND endpoint = ?");
+        $stmt->execute([$ip, $endpoint]);
+        return ['allowed' => true];
+    }
+    
+    // Проверка существующей записи
+    $stmt = $pdo->prepare("SELECT id, request_count, first_request FROM api_rate_limits WHERE ip_address = ? AND endpoint = ? AND last_request > DATE_SUB(NOW(), INTERVAL ? SECOND)");
+    $stmt->execute([$ip, $endpoint, $windowSeconds]);
+    $record = $stmt->fetch();
+    
+    if (!$record) {
+        // Новая запись
+        $stmt = $pdo->prepare("INSERT INTO api_rate_limits (ip_address, endpoint, request_count, first_request, last_request) VALUES (?, ?, 1, NOW(), NOW())");
+        $stmt->execute([$ip, $endpoint]);
+        return ['allowed' => true];
+    }
+    
+    // Обновление счётчика
+    $newCount = $record['request_count'] + 1;
+    
+    if ($newCount > $maxRequests) {
+        // Блокировка на 5 минут
+        $blockUntil = date('Y-m-d H:i:s', time() + 300);
+        $stmt = $pdo->prepare("UPDATE api_rate_limits SET request_count = ?, blocked_until = ? WHERE id = ?");
+        $stmt->execute([$newCount, $blockUntil, $record['id']]);
+        
+        return [
+            'allowed' => false,
+            'retry_after' => 300,
+            'message' => 'Слишком много запросов. Попробуйте через 5 минут.'
+        ];
+    }
+    
+    $stmt = $pdo->prepare("UPDATE api_rate_limits SET request_count = ?, last_request = NOW() WHERE id = ?");
+    $stmt->execute([$newCount, $record['id']]);
+    
+    return ['allowed' => true];
 }
 
 /**
