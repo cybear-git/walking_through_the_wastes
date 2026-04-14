@@ -12,6 +12,22 @@ $userId = $_SESSION['user_id'] ?? null;
 $username = $_SESSION['username'] ?? null;
 $isAdmin = $userId && isAdmin($userId);
 
+// Проверка наличия администратора - если нет, редирект на установку
+function hasAdmins() {
+    try {
+        $pdo = getDbConnection();
+        $stmt = $pdo->query("SELECT COUNT(*) FROM players WHERE role = 'admin'");
+        return $stmt->fetchColumn() > 0;
+    } catch (Exception $e) {
+        return false;
+    }
+}
+
+if (!hasAdmins()) {
+    header('Location: install.php');
+    exit;
+}
+
 // Если не авторизован - показываем страницу входа
 if (!$userId) {
     header('Location: login.php');
